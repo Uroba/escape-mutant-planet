@@ -75,7 +75,7 @@ function screen(next){
   $('back').hidden=paused;
   if(paused){
     text('heading','Пауза');
-    text('result',touch?'Продолжите забег, когда будете готовы.':'Esc или кнопка ниже возвращают в забег.');
+    text('result',touch?run.map.zone.name+' · Продолжите забег, когда будете готовы.':'Esc или кнопка ниже возвращают в забег.');
     $('resume').focus({preventScroll:true});
   }
   sound.tick(run,mode);

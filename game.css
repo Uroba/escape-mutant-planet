@@ -447,9 +447,9 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
     inset: var(--safe-top) calc(var(--safe-right) + 99px) auto var(--safe-left);
     display: grid;
     grid-template-columns: minmax(100px,.9fr) minmax(120px,1.13fr) minmax(110px,1fr);
-    grid-template-rows: 60px auto auto;
+    grid-template-rows: 40px auto auto;
     grid-template-areas: "vitals clock weapon" ". boss ." ". toast .";
-    align-items: start; gap: 4px 8px;
+    align-items: start; gap: 3px 8px;
   }
   .touch #hud > * {
     position: static; transform: none; min-width: 0; max-width: none; width: auto;
@@ -462,32 +462,38 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
   .touch .buff-status svg { width: 13px; height: 13px; }
   .touch .clock {
     grid-area: clock; grid-template-columns: minmax(0,1fr) auto;
-    align-items: center; column-gap: 7px; text-align: left;
+    align-items: center; column-gap: 7px; text-align: left; padding-block: 3px;
+    background: #142233a6;
   }
   .touch .clock strong { font-size: .92rem; }
   .touch .clock span {
     grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
+  .touch #hud #zone { display: none; }
   .touch .clock small {
     letter-spacing: .035em; font-size: clamp(8px, 1.3vw, 11px);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .touch .weapon { grid-area: weapon; padding: 5px 8px; border-radius: 11px; }
-  .touch .weapon-head { flex-wrap: nowrap; }
+  .touch .weapon { grid-area: weapon; padding: 4px 7px; border-radius: 9px; background: #142233b8; }
+  .touch .weapon-head { flex-wrap: nowrap; margin-bottom: 1px; }
+  .touch #gun-icon { width: 19px; height: 19px; }
+  .touch #gun-icon svg { width: 14px; height: 14px; }
+  .touch .weapon .track { height: 2px; }
   .touch .weapon-head #ammo { margin-left: auto; padding-left: 0; font-size: .68rem; }
   .touch #weapon { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .touch #gun-detail {
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
-    overflow: hidden; font-size: .68rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    font-size: .63rem; padding-top: 2px;
   }
   .touch #boss {
-    grid-area: boss; padding: 2px 8px 6px; font-size: .72rem;
-    background: #142233c9; border-radius: 9px;
+    grid-area: boss; justify-self: center; width: 92%; padding: 1px 6px 4px; font-size: .66rem;
+    background: #142233a6; border-radius: 7px;
   }
-  .touch #boss .track { margin-top: 3px; height: 4px; }
+  .touch #boss-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .touch #boss .track { margin-top: 2px; height: 3px; }
   .touch #toast {
     grid-area: toast; justify-self: center; width: max-content; max-width: min(52vw,420px);
-    border-radius: 8px; padding: 2px 7px; background: #142233b8; font-size: .7rem;
+    border-radius: 7px; padding: 2px 6px; background: #14223398; font-size: .66rem;
   }
   .touch #toast:empty { display: none; }
   .touch .menu:not(.home-scene) { align-items: flex-start; }
@@ -497,8 +503,6 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
   .touch .clock { padding-inline: 6px; column-gap: 4px; }
   .touch .clock strong { font-size: .81rem; }
   .touch .clock span, .touch #mission, .touch #boss { font-size: .63rem; }
-  .touch #gun-icon { width: 19px; height: 19px; }
-  .touch #gun-icon svg { width: 14px; height: 14px; }
   .touch #weapon { font-size: .71rem; }
 }
 @media (orientation: landscape) and (max-width: 500px) {

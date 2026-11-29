@@ -777,7 +777,7 @@ function item(c,o,t){
   }
   c.restore();
 }
-function lootLabels(c,items,scale,minX,maxX){
+function lootLabels(c,items,scale,minX,maxX,avoid){
   c.font='750 '+Math.round(13*scale)+'px system-ui';
   c.textAlign='center';
   c.textBaseline='alphabetic';
@@ -787,15 +787,20 @@ function lootLabels(c,items,scale,minX,maxX){
       i.kind==='gun'?[P.guns[i.id][0],P.guns[i.id][9],55]:
       i.kind==='kit'?['Аптечка','#ffd0ca',40]:
       i.kind==='heart'?['Золотое сердце','#ffdf95',40]:['Эссенция альфы','#ffdf95',35];
-    const w=c.measureText(name).width+14*scale, x=clamp(i.x-w/2,minX,maxX-w);
-    let y=i.y-offset-14*scale;
-    for(let row=0;row<4;row++){
-      if(!used.some(b=>Math.abs(b.y-y)<19*scale&&x<b.x+b.w+3&&b.x<x+w+3))break;
-      y-=19*scale;
+    const compact=avoid!==null;
+    const h=(compact?15:17)*scale, w=c.measureText(name).width+(compact?10:14)*scale;
+    const x=clamp(i.x-w/2,minX,maxX-w);
+    const base=i.y-offset-14*scale;
+    let y=base;
+    for(const row of compact?[0,-1,1,-2,2,-3,3]:[0,-1,-2,-3,-4]){
+      y=base+row*(h+2*scale);
+      const overlapsLabel=used.some(b=>Math.abs(b.y-y)<h+2*scale&&x<b.x+b.w+3&&b.x<x+w+3);
+      const overlapsEnemy=avoid?.some(e=>x<e.x+e.r*1.5&&x+w>e.x-e.r*1.5&&y<e.y+e.r*.6&&y+h>e.y-e.r*1.6);
+      if(!overlapsLabel&&!overlapsEnemy)break;
     }
     used.push({x,y,w});
-    pill(c,x,y,w,17*scale,7*scale,'#142334ec');
-    c.fillStyle=color;c.fillText(name,x+w/2,y+12*scale);
+    pill(c,x,y,w,h,7*scale,compact?'#142334c9':'#142334ec');
+    c.fillStyle=color;c.fillText(name,x+w/2,y+(compact?11:12)*scale);
   }
 }
 function telegraph(c,e,t) {
@@ -1001,7 +1006,10 @@ function make(canvas) {
     }
     c.globalAlpha=1;
     const edge=width/(2*zoom)-9;
-    lootLabels(c,loot,clamp((pointer.touch?1.05:.88)/zoom,1,2),camera.x-edge,camera.x+edge);
+    const compact=pointer.touch&&width>height;
+    const labelScale=compact?.92:pointer.touch?1.05:.88;
+    lootLabels(c,loot,clamp(labelScale/zoom,1,2),camera.x-edge,camera.x+edge,
+      compact?s.enemies.filter(e=>e.mini||e.boss):null);
     if(active&&pointer.touchFiring){
       const {x,y,face}=s.p;
       for(let i=0;i<3;i++){
