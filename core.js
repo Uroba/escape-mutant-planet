@@ -197,16 +197,11 @@ function enter(s,index) {
   s.edgeRandom=rng(s.seed^Math.imul(index+1,0x4a81bf53));s.ambushAfter=s.time+22;
   s.enemies=[];s.shots=[];s.bolts=[];s.items=[];s.hazards=[];s.births=[];s.fields=[];
   s.spawner=index?3.0:.8;s.refreshNav=0;s.exitNotice=false;
-  s.supply=s.time+(index?45:31);
   s.wave=1;s.essence=0;s.alphaSpawned=0;s.swarmKills=0;s.mini=s.time+18;
   s.finalSummon=null;
   s.kitAfter=s.time+38;s.heartAfter=Math.max(s.heartAfter||0,s.time+30);
   s.lootAfter=s.time;s.lastGunDrop=null;s.untouched=0;
-  if(!index){
-    drop(s,'gun',1,s.p.x+115,s.p.y-98,Infinity);
-    drop(s,'gun',2,s.p.x-100,s.p.y+95,Infinity);
-  }else{
-    drop(s,'gun',gunDrop(s,true),s.p.x+115,s.p.y-98,Infinity);
+  if(index){
     drop(s,'buff',s.stage%2?4:6,s.p.x-64,s.p.y-30,28);
     say(s,s.map.zone.name+' · найдите двух альф',4.5);
   }
@@ -776,11 +771,6 @@ function update(s,input,dt) {
   const elapsed=s.time-s.since;
   s.wave=waveFor(elapsed);
   const surging=elapsed%27<19, gate=s.essence>=ESSENCE;
-  if(s.time>=s.supply){
-    const a=s.random()*TAU,r=125+s.random()*90;
-    const x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
-    s.supply+=drop(s,'gun',gunDrop(s,true),x,y,58)?59:3;
-  }
   if(s.spawner<=0){
     const extra=s.tune.reinforcements;
     const cap=s.final?s.tune.supportCap:Math.min((s.stage===5?63:69)+extra,21+s.stage*7+s.wave*4+extra);
