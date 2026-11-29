@@ -313,7 +313,13 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
 }
 #mission { color: #ffe2aa; font-size: .83rem; font-weight: 670; }
 #effects { display: flex; flex-wrap: wrap; gap: 5px; padding-top: 8px; }
-#effects span { background: #172635d9; border-radius: 20px; padding: 4px 7px; }
+.buff-status {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px 4px 5px;
+  border-radius: 20px; background: #172635ee; box-shadow: 0 3px 10px #0c162784;
+  font-variant-numeric: tabular-nums;
+}
+.buff-status svg { width: 18px; height: 18px; }
+.buff-status strong { min-width: 2.2ch; color: #fff5e2; }
 .weapon { border: 0; border-radius: 17px; background: #142233e9; padding: 12px 15px; width: max-content; max-width: min(370px,46vw); }
 .weapon-head { align-items: center; gap: 8px; }
 .weapon-head #ammo { margin-left: auto; padding-left: 6px; white-space: nowrap; }
@@ -352,4 +358,94 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
   .screen-toggle span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
   .screen-message { right: 10px; }
   .pause-scene .panel { padding: 20px; }
+}
+.touch-help { display: none; }
+.touch {
+  --safe-top: max(10px, env(safe-area-inset-top));
+  --safe-bottom: max(10px, env(safe-area-inset-bottom));
+  --safe-left: max(12px, env(safe-area-inset-left));
+  --safe-right: max(12px, env(safe-area-inset-right));
+  --stick-zone: clamp(108px, 28vw, 154px);
+}
+.touch .menu {
+  padding: max(16px, var(--safe-top)) max(14px, var(--safe-right)) max(16px, var(--safe-bottom)) max(14px, var(--safe-left));
+  overscroll-behavior: contain;
+}
+.touch .controls > span { display: none; }
+.touch .home-scene .touch-help {
+  display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; color: #fff0de; font-size: .8rem;
+}
+.touch .home-scene .choices span { min-height: 44px; gap: 5px; }
+.touch h2 { font-family: "Segoe UI", system-ui, sans-serif; font-weight: 780; }
+.touch .screen-toggle {
+  top: var(--safe-top); right: var(--safe-right); min-width: 44px; min-height: 44px; justify-content: center;
+}
+.touch .screen-toggle span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
+.touch.play .screen-toggle { right: calc(var(--safe-right) + 49px); }
+.touch .screen-message { top: calc(var(--safe-top) + 49px); right: var(--safe-right); }
+#touch-layout { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+#touch-pause {
+  position: absolute; top: var(--safe-top); right: var(--safe-right); width: 44px; height: 44px;
+  border: 0; border-radius: 12px; background: #142233eb; color: #fff1dc;
+  display: grid; place-items: center; padding: 0; pointer-events: auto; touch-action: manipulation;
+}
+#touch-pause svg { width: 21px; height: 21px; fill: currentColor; }
+.touch-stick {
+  position: absolute; bottom: var(--safe-bottom);
+  display: grid; place-items: center; width: var(--stick-zone); height: var(--stick-zone);
+  pointer-events: auto; touch-action: none; user-select: none;
+  -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#touch-move { left: var(--safe-left); color: #a7d6e4; }
+#touch-aim { right: var(--safe-right); color: #ffc39b; }
+.touch-stick > span {
+  display: grid; place-items: center; width: 70%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle,#26364c71 42%,#1c2b429e 74%);
+  box-shadow: inset 0 0 0 2px currentColor, 0 5px 18px #102236aa;
+  opacity: .68; pointer-events: none;
+}
+.touch-stick > span > i { width: 38%; aspect-ratio: 1; border-radius: 50%; background: currentColor; opacity: .74; }
+.touch-stick.held > span { opacity: .92; }
+.touch .vitals { left: var(--safe-left); top: var(--safe-top); max-width: calc(100vw - 130px); }
+.touch .heart { width: 15px; height: 15px; }
+.touch #effects { padding-top: 4px; gap: 4px; }
+.touch .buff-status { gap: 3px; padding: 3px 5px; font-size: .69rem; }
+.touch .buff-status svg { width: 14px; height: 14px; }
+.touch .clock {
+  top: calc(var(--safe-top) + 55px); min-width: 0; width: max-content; max-width: 76vw;
+  gap: 1px; background: #142233c9; border-radius: 11px; padding: 4px 9px;
+}
+.touch .clock small, .touch .clock span, .touch #mission { font-size: .69rem; }
+.touch .clock strong { font-size: 1.16rem; }
+.touch .weapon {
+  left: 50%; right: auto; transform: translateX(-50%); padding: 7px 9px;
+  bottom: calc(var(--safe-bottom) + var(--stick-zone) + 4px); width: max-content; min-width: 0; max-width: 82vw;
+}
+.touch .weapon-head { font-size: .8rem; margin-bottom: 3px; gap: 6px; }
+.touch #gun-icon { width: 25px; height: 25px; }
+.touch #gun-icon svg { width: 17px; height: 17px; }
+.touch #gun-detail { font-size: .72rem; padding-top: 4px; }
+.touch #boss { bottom: calc(var(--safe-bottom) + var(--stick-zone) + 97px); width: min(76vw,380px); font-size: .79rem; }
+.touch #toast { bottom: calc(var(--safe-bottom) + var(--stick-zone) + 80px); width: min(80vw,400px); font-size: .74rem; }
+@media (orientation: landscape) {
+  .touch { --stick-zone: clamp(99px, 31vh, 144px); }
+  .touch .rotate-hint { display: none; }
+  .touch .home-scene .panel { width: min(100%, 810px); }
+  .touch .home-scene #home {
+    display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr);
+    column-gap: clamp(25px, 6vw, 76px); align-items: start;
+  }
+  .touch .cover-heading { grid-area: 1/1; }
+  .touch .cover-heading h1 { font-size: clamp(1.55rem, 5.45vw, 3.5rem); }
+  .touch .intro { grid-area: 2/1; font-size: .86rem; margin: 9px 0 0; }
+  .touch .menu-options { grid-area: 1/2/3/3; }
+  .touch .home-scene .panel { padding-top: 29px; }
+  .touch .home-scene .game-emblem { width: clamp(38px, 10vh, 53px); margin-bottom: 9px; }
+  .touch .home-scene .controls { margin-top: 8px; padding-top: 7px; }
+  .touch .home-scene #scores { max-height: min(30vh, 135px); }
+  .touch .clock { top: var(--safe-top); max-width: 44vw; }
+  .touch .vitals { max-width: 28vw; }
+  .touch .weapon { bottom: var(--safe-bottom); max-width: min(39vw,320px); }
+  .touch #boss { bottom: calc(var(--safe-bottom) + 77px); width: min(44vw,380px); }
+  .touch #toast { bottom: calc(var(--safe-bottom) + 109px); width: min(54vw,400px); }
 }

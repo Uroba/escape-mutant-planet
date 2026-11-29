@@ -4,6 +4,12 @@ const TAU = Math.PI * 2, W = 3712, H = 2688, CELL = 64, COLS = W / CELL, ROWS = 
 const DAY_LENGTH = 210, ESSENCE = 2, STAGES = 6;
 const alphaKills = (stage,index) => index===0 ? 22+stage*4 : 52+stage*9;
 const FINAL_KILLS = 28, FINAL_WAIT = 12;
+const BOSS_RADIUS = 52;
+const bossPhases = [
+  {name:'Пробуждение',color:'#ffbf94',cycle:['dash','spit','dash','spit'],wind:.91,cool:3.35},
+  {name:'Разлом',color:'#edb3ff',cycle:['rise','ring','dash','spit'],wind:.84,cool:3.02},
+  {name:'Пульсар',color:'#ffd777',cycle:['pulse','dash','rift','spit'],wind:.76,cool:2.6}
+];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -102,13 +108,13 @@ function mapFor(seed, index) {
     const o = {x:120+random()*(W-240),y:120+random()*(H-240),r:48+random()*49,v:random()};
     if (inside(shape,o.x,o.y,o.r+20) && dist(o,start)>150 && !exits.some(e=>dist(e,o)<o.r+90)) terrain.push(o);
   }
-  const nav = [17,32].map(radius=>{
+  const nav = (index===STAGES-1?[17,32,BOSS_RADIUS]:[17,32]).map(radius=>{
     const open = new Uint8Array(COLS*ROWS);
     for (let i=0;i<open.length;i++) {
       const p = node(i);
       open[i] = +inside(shape,p.x,p.y,radius) * +!solids.some(o=>dist(p,o)<o.r+radius);
     }
-    return {open, field:new Int16Array(open.length)};
+    return {radius, open, field:new Int16Array(open.length)};
   });
   return {index, zone, start, exits, solids, decor, terrain, nav, rubble:[], ...shape};
 }
@@ -326,8 +332,8 @@ function damageStructure(s,o,amount){
   m.solids.splice(m.solids.indexOf(o),1);
   m.rubble.push(o);
   // Previously blocked navigation cells are now candidates for reopening.
-  for(const [index,radius] of [17,32].entries()){
-    const open=m.nav[index].open, padding=o.r+radius;
+  for(const {radius,open} of m.nav){
+    const padding=o.r+radius;
     for(let y=Math.max(0,Math.floor((o.y-padding)/CELL));y<=Math.min(ROWS-1,Math.floor((o.y+padding)/CELL));y++){
       for(let x=Math.max(0,Math.floor((o.x-padding)/CELL));x<=Math.min(COLS-1,Math.floor((o.x+padding)/CELL));x++){
         const i=x+y*COLS, p=node(i);
@@ -465,8 +471,8 @@ function instantiate(s,b) {
   const {kind,type,x,y}=b, data=species[type];
   const boss=kind==='boss', mini=kind==='mini';
   const power=1+s.stage*.12+Math.min(.30,(s.time-s.since)/630);
-  const hp=(boss?3250:mini?350+data[3]*2.1:data[3])*s.tune.hp*(boss?1:power);
-  const e={x,y,r:boss?35:mini?Math.min(33,data[2]+10):data[2],hp,max:hp,
+  const hp=(boss?3510:mini?350+data[3]*2.1:data[3])*s.tune.hp*(boss?1:power);
+  const e={x,y,r:boss?BOSS_RADIUS:mini?Math.min(33,data[2]+10):data[2],hp,max:hp,
     speed:data[4]*(1+s.stage*.028)*(boss?1.2:mini?.91:1),color:boss?'#faac94':data[1],
     type,mutation:0,mini,boss,face:0,k:1+s.random()*5,cool:.5+s.random()*1.8,
     wind:0,dash:0,rest:0,flash:0,dir:0,attack:'',step:0,phase:0,alert:0,guide:0,
@@ -483,20 +489,21 @@ function spawn(s,kind='normal',side=null) {
     const a=i<16&&side!==null?side+(s.random()-.5)*1.35:s.random()*TAU;
     const r=(kind==='normal'?310:244)+s.random()*(kind==='normal'?445:385);
     const x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
-    if(!clear(s.map,x,y,41)||kind!=='normal'&&i<25&&blocked(s.map,p,{x,y},4)||s.births.some(b=>dist(b,{x,y})<54)||
+    if(!clear(s.map,x,y,kind==='boss'?BOSS_RADIUS:41)||kind!=='normal'&&i<25&&blocked(s.map,p,{x,y},4)||s.births.some(b=>dist(b,{x,y})<54)||
       s.enemies.some(e=>dist(e,{x,y})<e.r+30))continue;
     s.births.push({x,y,type,kind,time:kind==='boss'?1.85:kind==='mini'?1.25:.89});
     return true;
   }
   return false;
 }
-function projectile(s,e,a,speed,damage,r=7) {
+function projectile(s,e,a,speed,damage,r=7,wait=0) {
   if(s.bolts.length>=150)return;
-  s.bolts.push({x:e.x,y:e.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:3.35,r,damage});
+  s.bolts.push({x:e.x,y:e.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:3.35,r,damage,
+    color:e.boss?bossPhases[e.phase].color:null,wait});
 }
 function steer(s,e,target) {
   if (!blocked(s.map,e,target,e.r+3)) return angle(e,target);
-  const {field}=s.map.nav[+(e.r>23)];
+  const {field}=s.map.nav[e.boss&&s.map.nav.length>2?2:+(e.r>23)];
   const current=cell(e);
   let value=Infinity, goal=null;
   for(const n of [current,...neighbors(current)]) {
@@ -514,24 +521,29 @@ function steer(s,e,target) {
   return direct;
 }
 function fireAttack(s,e) {
-  const {p}=s;
   emit(s,'attack',{x:e.x,y:e.y,heavy:e.boss||e.mini});
-  if(e.attack==='dash') {e.dash=e.boss?.79:e.type===7?.62:.37;return;}
+  if(e.attack==='dash') {e.dash=e.boss?.83:e.type===7?.62:.37;return;}
   if(e.attack==='spit') {
-    const count=e.mini||e.boss?5:1;
-    for(let i=0;i<count;i++) projectile(s,e,e.dir+(i-(count-1)/2)*.21,e.boss?300:245,e.boss?4:3);
+    const count=e.boss?5+e.phase*2:e.mini?5:1;
+    for(let i=0;i<count;i++) projectile(s,e,e.dir+(i-(count-1)/2)*.19,e.boss?290+e.phase*24:245,e.boss?4:3);
   }
-  if(e.attack==='ring') {
-    const count=e.mini?e.type===9?10:7:e.phase===2?18:13;
-    for(let i=0;i<count;i++) projectile(s,e,e.dir+i*TAU/count,238+21*e.phase,3,8);
-  }
-  if(e.attack==='rise') {
-    for(let i=-1;i<=1;i++) if(s.hazards.length<24){
-      const x=p.x+Math.cos(e.dir+Math.PI/2)*i*126,y=p.y+Math.sin(e.dir+Math.PI/2)*i*126;
-      s.hazards.push({x,y,r:53,wind:.92+Math.abs(i)*.21,life:.44,damage:4});
+  if(e.attack==='ring'||e.attack==='pulse') {
+    const count=e.mini?(e.type===9?10:7):e.attack==='pulse'?14:12;
+    for(let i=0;i<count;i++){
+      const a=e.dir+i*TAU/count;
+      projectile(s,e,a,238+18*e.phase,3,8);
+      if(e.attack==='pulse')projectile(s,e,a+Math.PI/count,232,4,8,.43);
     }
   }
-  e.rest=e.boss?1.04:.33;
+  if(e.attack==='rise'||e.attack==='rift') {
+    const {p}=s, rift=e.attack==='rift', length=rift?2:1;
+    for(let i=-length;i<=length;i++) if(s.hazards.length<24){
+      const x=p.x-Math.sin(e.dir)*i*124,y=p.y+Math.cos(e.dir)*i*124;
+      if(clear(s.map,x,y,8))s.hazards.push({x,y,r:rift?60:53,wind:.83+Math.abs(i)*.18,life:.44,
+        damage:rift?5:4,color:bossPhases[e.phase].color});
+    }
+  }
+  e.rest=e.boss?1.07-e.phase*.10:.33;
 }
 function enemies(s,dt) {
   const {p,map}=s, night=darkness(s.time), zone=map.zone;
@@ -556,7 +568,15 @@ function enemies(s,dt) {
     if(e.mutation===5&&e.flash<=0)e.hp=Math.min(e.max,e.hp+e.max*dt*.065);
     if(e.stun>0)continue;
     e.flash-=dt;e.cool-=dt;e.rest-=dt;e.guide-=dt;
-    if(e.boss)e.phase=e.hp<e.max*.32?2:e.hp<e.max*.66?1:0;
+    if(e.boss){
+      const phase=e.hp<=e.max*.30?2:e.hp<=e.max*.66?1:0;
+      if(phase>e.phase){
+        e.phase=phase;e.cycle=-1;e.wind=0;e.dash=0;e.rest=.7;e.cool=.8;
+        const {color}=bossPhases[phase];
+        emit(s,'boss-phase',{x:e.x,y:e.y,color,r:125,heavy:true});
+        say(s,phase===2?'Уклоняйтесь от обеих волн снарядов':'Уходите с отмеченных участков',3);
+      }
+    }
     const blind=e.type===5, hunter=e.type===6||e.mutation===4;
     const sense=(blind?600:hunter?320+night*370:650-night*285)*s.tune.sense*(brush&&!blind?.60:1);
     const sight=d<Math.max(210,sense) && (blind || d<210 || !blocked(map,e,p) || e.type===8);
@@ -566,7 +586,7 @@ function enemies(s,dt) {
       if(e.wind<=0)fireAttack(s,e);
     } else if(e.dash>0){
       e.dash-=dt;
-      const speed=e.boss?360:e.type===7?385:e.type===6?355:310;
+      const speed=e.boss?350+19*e.phase:e.type===7?385:e.type===6?355:310;
       move(map,e,Math.cos(e.dir)*speed*dt,Math.sin(e.dir)*speed*dt);
       e.step+=dt*17;
       if(e.dash<=0)e.rest=e.boss?1.2:.56;
@@ -574,12 +594,12 @@ function enemies(s,dt) {
       const dash=e.type===1||e.type===7||e.mutation===4||e.mini&&[2,3,5,6,8].includes(e.type);
       const spit=e.type===4||e.mutation===3;
       const pulse=e.mini&&[3,5,9].includes(e.type);
-      if(e.alert>0 && e.cool<=0 && (e.boss?d<630:(dash&&d<253||spit&&d<440&&!blocked(map,e,p)||pulse&&d<320))){
-        const rotation=e.boss?(e.cycle=(e.cycle??-1)+1)%4:0;
-        e.attack=e.boss?(e.phase===2?['ring','dash','rise','ring']:e.phase===1?['dash','ring','rise','spit']:['dash','spit','ring','dash'])[rotation]
+      if(e.alert>0 && e.cool<=0 && (e.boss?d<590&&(d<238||!blocked(map,e,p)):(dash&&d<253||spit&&d<440&&!blocked(map,e,p)||pulse&&d<320))){
+        const phase=bossPhases[e.phase];
+        e.attack=e.boss?phase.cycle[(e.cycle=(e.cycle??-1)+1)%phase.cycle.length]
           :pulse&&(!dash||d>=225||e.step%2<1)?'ring':spit&&(!dash||d>=220)?'spit':'dash';
-        e.dir=targetAngle;e.face=e.dir;e.wind=e.boss?.84:e.type===7?.72:.51;
-        e.cool=e.boss?3.35-e.phase*.25:e.mini?3.05:3.65+e.k*.25;
+        e.dir=targetAngle;e.face=e.dir;e.wind=e.boss?phase.wind+(s.difficulty===0?.12:0):e.type===7?.72:.51;
+        e.cool=e.boss?phase.cool:e.mini?3.05:3.65+e.k*.25;
       } else {
         let target=p;
         if(e.alert<=0){
@@ -607,15 +627,16 @@ function enemies(s,dt) {
           if(gap>.01 && gap<wanted){const f=.85*(1-gap/wanted)/gap;vx+=(e.x-o.x)*f;vy+=(e.y-o.y)*f;}
         }
         const boosted=aura.some(o=>o!==e && dist(o,e)<145);
-        const speed=e.speed*(boosted?1.23:1)*(e.alert>0?1:.62)*(back?.75:1)*(e.chill>0?(e.boss?.84:.53):1)*(p.buffs[6]>0&&d<120?.66:1);
+        const speed=e.speed*(e.boss?1+.085*e.phase:boosted?1.23:1)*(e.alert>0?1:.62)*(back?.75:1)*(e.chill>0?(e.boss?.84:.53):1)*(p.buffs[6]>0&&d<120?.66:1);
         move(map,e,vx*speed*dt,vy*speed*dt);
         e.step+=dt*(speed/12);
       }
     }
-    if(dist(e,p)<e.r+p.r-2 && !blocked(map,e,p)) damage(s,e.boss?6:e.mini||e.dash>0?4:e.type===3||e.type===8||e.mutation===2?3:2);
+    if(dist(e,p)<e.r+p.r-2 && !blocked(map,e,p)) damage(s,e.boss?(e.dash>0?5+e.phase:5):e.mini||e.dash>0?4:e.type===3||e.type===8||e.mutation===2?3:2);
     if(s.mode!=='playing')break;
   }
   for(const b of s.bolts){
+    if(b.wait>0){b.wait-=dt;continue;}
     const x=b.x+b.vx*dt,y=b.y+b.vy*dt;
     const player=segment(b.x,b.y,x,y,p,p.r+b.r-2);
     let wall=Infinity;
@@ -628,7 +649,7 @@ function enemies(s,dt) {
     if(h.wind>0){
       h.wind-=dt;
       if(h.wind<=0){
-        emit(s,'blast',{x:h.x,y:h.y,color:'#ff8279',r:h.r});
+        emit(s,'blast',{x:h.x,y:h.y,color:h.color??'#ff8279',r:h.r});
         if(dist(h,p)<h.r+p.r-3)damage(s,h.damage);
       }
     } else h.life-=dt;
@@ -648,7 +669,7 @@ function update(s,input,dt) {
   const pulse=terrain && s.map.zone.terrain==='pulse' && Math.sin(s.time*2.2+terrain.v*6)>0;
   const speed=232*(p.buffs[0]>0?1.37:1)*(mire?.79:pulse?1.16:1);
   p.moving+=(Math.min(motion,1)-p.moving)*Math.min(1,dt*14);
-  if(motion)move(s.map,p,input.x/motion*speed*dt,input.y/motion*speed*dt);
+  if(motion)move(s.map,p,input.x/Math.max(1,motion)*speed*dt,input.y/Math.max(1,motion)*speed*dt);
   p.face=angle(p,{x:input.aimX,y:input.aimY});
   if(input.fire&&p.cool<=0&&p.reload<=0)shoot(s);
   s.refreshNav-=dt;
@@ -700,7 +721,7 @@ function update(s,input,dt) {
   if(s.finalDead)finish(s,true);
 }
 const api={W,H,CELL,COLS,ROWS,TAU,DAY_LENGTH,ESSENCE,STAGES,FINAL_KILLS,FINAL_WAIT,alphaKills,clamp,dist,angle,rng,guns,species,zones,levels,buffs,mutations,inside,edgePoint,
-  mapFor,fillNav,node,cell,clear,segment,darkness,create,update,enter,drop,damage,spawn};
+  mapFor,fillNav,node,cell,clear,segment,darkness,create,update,enter,drop,damage,spawn,bossPhases};
 if(typeof module!=='undefined')module.exports=api;
 else globalThis.Planet=api;
 })();

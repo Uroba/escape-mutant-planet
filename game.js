@@ -22,8 +22,13 @@ document.querySelector('input[name=difficulty][value="'+difficulty+'"]').checked
 function save(){
   try{localStorage.setItem(storage,JSON.stringify({difficulty,volume:+volume.value,quiet:quiet.checked}));localStorage.setItem(recordKey,JSON.stringify(records));}catch{}
 }
+const touch=matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches;
+document.body.classList.toggle('touch',touch);
 const sound=globalThis.PlanetSound.make(volume), art=globalThis.PlanetArt.make($('world'));
 const keys=new Set(), pointer={x:innerWidth*.62,y:innerHeight*.50,fire:false,end:0};
+const sticks=['move','aim'].map(name=>({control:$('touch-'+name),id:null,x:0,y:0}));
+const touchAim={x:1,y:0};
+pointer.touch=touch;
 const fmt=t=>{const n=Math.floor(t+1e-6);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};
 let mode='home', run=null, last=0, acc=0, ui=0, finishTimer=0, pausedAt=0, pendingRecord=null;
 const step=1/120, cache=new Map();
@@ -53,11 +58,12 @@ function focusResults(){
 }
 function screen(next){
   if(next==='paused')pausedAt=last;
-  mode=next;acc=0;ui=0;keys.clear();pointer.fire=false;
+  mode=next;acc=0;ui=0;releaseControls();
   const paused=mode==='paused';
   document.body.classList.toggle('play',mode==='playing');
   $('overlay').hidden=mode==='playing'||mode==='win'&&finishTimer>0;
   $('hud').hidden=mode!=='playing';
+  $('touch-layout').hidden=!touch||mode!=='playing';
   $('home').hidden=mode!=='home';
   $('modal').hidden=mode==='home';
   $('record-form').hidden=!pendingRecord;
@@ -69,7 +75,7 @@ function screen(next){
   $('back').hidden=paused;
   if(paused){
     text('heading','Пауза');
-    text('result','Esc или кнопка ниже возвращают в забег.');
+    text('result',touch?'Продолжите забег, когда будете готовы.':'Esc или кнопка ниже возвращают в забег.');
     $('resume').focus({preventScroll:true});
   }
   sound.tick(run,mode);
@@ -81,6 +87,7 @@ function start(){
   save();sound.unlock();
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
   run=P.create(seed,difficulty);finishTimer=0;pendingRecord=null;
+  Object.assign(touchAim,{x:1,y:0});
   screen('playing');paintHud();
 }
 function conclude(time){
@@ -138,17 +145,16 @@ function paintHud(){
         (n===1?'<path d="'+outline+'" fill="'+color+'" class="half-heart"/>':'')+'</svg>';
     }).join('');
   }
-  const visible=p.buffs.map((value,i)=>Math.ceil(value)+':'+i).filter(a=>!a.startsWith('0:')).join('|');
-  if(cache.get('effects')!==visible){
-    cache.set('effects',visible);
-    $('effects').replaceChildren(...p.buffs.flatMap((value,i)=>{
-      if(value<=0)return [];
-      const badge=document.createElement('span');
-      badge.style.color=P.buffs[i][2];badge.title=P.buffs[i][1];
-      badge.textContent=P.buffs[i][0]+' '+Math.ceil(value)+'с';
-      return [badge];
-    }));
-  }
+  p.buffs.forEach((value,i)=>{
+    const key='buff-'+i, seconds=Math.ceil(value);
+    if(cache.get(key)===seconds)return;
+    cache.set(key,seconds);
+    const badge=$(key);
+    badge.hidden=seconds===0;
+    if(!seconds)return;
+    badge.lastElementChild.textContent=seconds+'с';
+    badge.setAttribute('aria-label',P.buffs[i][1]+', осталось '+seconds+' сек.');
+  });
   if(cache.get('gunIcon')!==p.gun){
     cache.set('gunIcon',p.gun);$('gun-icon').innerHTML=globalThis.PlanetArt.iconSvg(p.gun);
     $('gun-icon').style.color=g[9];$('weapon').style.color=g[9];text('gun-detail',g[12]);
@@ -159,8 +165,9 @@ function paintHud(){
   const large=s.final&&!s.finalDead?s.final:s.enemies.find(e=>e.mini&&e.alert>0);
   $('boss').hidden=!large;
   if(large){
-    text('boss-name',large.boss?'Хозяин планеты · фаза '+(large.phase+1):'Альфа · '+P.species[large.type][0]);
+    text('boss-name',large.boss?'Хозяин планеты · '+P.bossPhases[large.phase].name:'Альфа · '+P.species[large.type][0]);
     $('boss-hp').style.transform='scaleX('+P.clamp(large.hp/large.max,0,1)+')';
+    $('boss-hp').style.background=large.boss?P.bossPhases[large.phase].color:'#ff835e';
   }
   text('toast',s.msgTime>0?s.message:'');
 }
@@ -170,16 +177,57 @@ function resume(){
   sound.unlock();screen('playing');
 }
 $('resume').onclick=resume;
+$('touch-pause').onclick=()=>{if(mode==='playing')screen('paused');};
 $('back').onclick=()=>{run=null;screen('home');};
 document.querySelectorAll('input[name=difficulty]').forEach(r=>r.onchange=()=>{if(r.checked){difficulty=+r.value;save();}});
 volume.oninput=()=>{sound.setVolume();save();};quiet.onchange=save;
-addEventListener('pointermove',e=>{pointer.x=e.clientX;pointer.y=e.clientY;});
+for(const [i,[,name,color]] of P.buffs.entries()){
+  const badge=document.createElement('span');
+  badge.id='buff-'+i;badge.className='buff-status';badge.hidden=true;
+  badge.setAttribute('role','img');
+  badge.style.color=color;badge.title=name;
+  badge.innerHTML=globalThis.PlanetArt.buffSvg(i)+'<strong></strong>';
+  $('effects').append(badge);
+}
+function tiltStick(stick,x,y){
+  const rim=stick.control.firstElementChild, rect=rim.getBoundingClientRect();
+  const radius=rect.width*.30;
+  const dx=(x-rect.left-rect.width/2)/radius,dy=(y-rect.top-rect.height/2)/radius;
+  const scale=Math.max(1,Math.hypot(dx,dy));
+  stick.x=dx/scale;stick.y=dy/scale;
+  rim.firstElementChild.style.transform='translate('+stick.x*radius+'px,'+stick.y*radius+'px)';
+}
+function resetStick(stick){
+  const id=stick.id;
+  stick.id=null;stick.x=0;stick.y=0;
+  stick.control.classList.remove('held');
+  stick.control.firstElementChild.firstElementChild.style.transform='';
+  if(id!==null&&stick.control.hasPointerCapture(id))stick.control.releasePointerCapture(id);
+}
+for(const stick of sticks){
+  const element=stick.control;
+  element.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='mouse'||mode!=='playing'||stick.id!==null)return;
+    stick.id=e.pointerId;
+    element.setPointerCapture(e.pointerId);
+    element.classList.add('held');
+    tiltStick(stick,e.clientX,e.clientY);
+    sound.unlock();e.preventDefault();
+  });
+  element.addEventListener('pointermove',e=>{
+    if(stick.id===e.pointerId)tiltStick(stick,e.clientX,e.clientY);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    element.addEventListener(type,e=>{if(stick.id===e.pointerId)resetStick(stick);});
+  }
+}
+addEventListener('pointermove',e=>{if(e.pointerType!=='touch'){pointer.x=e.clientX;pointer.y=e.clientY;}});
 $('world').addEventListener('pointerdown',e=>{
-  if(e.button!==0||mode!=='playing')return;
+  if(e.pointerType==='touch'||e.button!==0||mode!=='playing')return;
   pointer.x=e.clientX;pointer.y=e.clientY;pointer.fire=true;sound.unlock();e.preventDefault();
 });
-addEventListener('pointerup',e=>{if(e.button===0)pointer.fire=false;});
-addEventListener('pointercancel',()=>pointer.fire=false);
+addEventListener('pointerup',e=>{if(e.pointerType!=='touch'&&e.button===0)pointer.fire=false;});
+addEventListener('pointercancel',e=>{if(e.pointerType!=='touch')pointer.fire=false;});
 $('world').oncontextmenu=e=>e.preventDefault();
 const fullscreenButton=$('fullscreen');
 const fullscreenAvailable=document.fullscreenEnabled&&typeof document.documentElement.requestFullscreen==='function';
@@ -216,18 +264,27 @@ addEventListener('keydown',e=>{
   if(mode==='playing'&&movement.includes(e.code)){keys.add(e.code);e.preventDefault();}
 });
 addEventListener('keyup',e=>keys.delete(e.code));
-const releaseControls=()=>{keys.clear();pointer.fire=false;};
+function releaseControls(){
+  keys.clear();pointer.fire=false;
+  for(const stick of sticks)if(stick.id!==null)resetStick(stick);
+}
 addEventListener('blur',releaseControls);
+addEventListener('resize',releaseControls);
 document.addEventListener('visibilitychange',()=>{releaseControls();last=0;acc=0;sound.tick(run,mode);});
 function frame(ms){
   const time=ms/1000, dt=P.clamp(last?time-last:0,0,.083);last=time;
   if(mode==='playing'&&!document.hidden){
     acc+=dt*run.tune.pace;ui-=dt;
     const down=(a,b)=>Number(keys.has(a)||keys.has(b));
-    const aim=art.aim(pointer.x,pointer.y);
-    const input={aimX:aim.x,aimY:aim.y,fire:pointer.fire,
-      x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),
-      y:down('KeyS','ArrowDown')-down('KeyW','ArrowUp')};
+    const [moveStick,aimStick]=sticks;
+    const aiming=aimStick.id!==null;
+    pointer.touchFiring=aiming;
+    if(aiming&&Math.hypot(aimStick.x,aimStick.y)>.14)Object.assign(touchAim,{x:aimStick.x,y:aimStick.y});
+    const aim=touch&&!pointer.fire?art.aimDirection(run.p,touchAim):art.aim(pointer.x,pointer.y);
+    const moving=moveStick.id!==null&&Math.hypot(moveStick.x,moveStick.y)>.12;
+    const input={aimX:aim.x,aimY:aim.y,fire:pointer.fire||aiming,
+      x:moving?moveStick.x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),
+      y:moving?moveStick.y:down('KeyS','ArrowDown')-down('KeyW','ArrowUp')};
     while(acc>=step && run.mode==='playing'){P.update(run,input,step);acc-=step;}
     for(const e of run.events){art.event(e,quiet.checked);sound.event(e);}
     run.events.length=0;

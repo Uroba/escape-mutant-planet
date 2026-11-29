@@ -108,6 +108,9 @@ function make(volume) {
       tone(t,f,51,e.heavy?.32:.17,e.heavy?.25:.14,'triangle');
       burst(t,.19,f*5,210,e.heavy?.46:.24,'bandpass');
       tone(t+.027,f*.69,38,.14,.10,'sine');
+    }else if(e.type==='boss-phase'){
+      tone(t,82,165,.42,.32,'triangle');tone(t+.09,171,68,.49,.18,'sine');
+      burst(t,.48,1300,360,.21,'bandpass');
     }else if(e.type==='mutation'){
       tone(t,75,321,.34,.17,'sawtooth');tone(t+.03,138,665,.36,.09,'triangle');
       burst(t,.38,400,3600,.16,'bandpass');
