@@ -4,6 +4,7 @@ const TAU = Math.PI * 2, W = 3712, H = 2688, CELL = 64, COLS = W / CELL, ROWS = 
 const DAY_LENGTH = 210, ESSENCE = 2, STAGES = 6;
 const alphaKills = (stage,index) => index===0 ? 34+stage*5 : 81+stage*11;
 const FIRST_ALPHA_WAIT=33, ALPHA_INTERVAL=31;
+const WAVE_TIME=20;
 const FINAL_KILLS = 28, FINAL_WAIT = 12;
 const BOSS_RADIUS = 52;
 const bossPhases = [
@@ -64,9 +65,9 @@ const zones = [
   {name:'Инопланетные руины', bg:'#3b3a44', floor:'#61545a', line:'#8e7779', light:'#f7bf9d', dark:'#2b293c', count:40, prop:'ruin', terrain:'pulse'}
 ];
 const levels = [
-  {name:'Лёгкая', pace:1, tempo:.79, pursuit:1, reinforcements:0, supportCap:18, supportTempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
-  {name:'Средняя', pace:1.12, tempo:1.075, pursuit:1.075, reinforcements:4, supportCap:22, supportTempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
-  {name:'Сложная', pace:1.24, tempo:1.27, pursuit:1.12, reinforcements:7, supportCap:24, supportTempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
+  {name:'Лёгкая', pace:1, tempo:.79, pursuit:1.10, reinforcements:0, supportCap:19, supportTempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
+  {name:'Средняя', pace:1.12, tempo:1.075, pursuit:1.17, reinforcements:4, supportCap:23, supportTempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
+  {name:'Сложная', pace:1.24, tempo:1.27, pursuit:1.21, reinforcements:7, supportCap:25, supportTempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
 ];
 const buffs = [
   ['»','Спринт','#86e5f7',14], ['✦','Перегрузка','#ffc983',13], ['≋','Ускоритель огня','#ff9e81',13],
@@ -179,7 +180,7 @@ function move(map,e,dx,dy,r=e.r) {
   if (clear(map,e.x,y,r)) e.y=y;
 }
 const darkness = t => (1-Math.cos(t/DAY_LENGTH*TAU))/2;
-const waveFor = elapsed => Math.floor(elapsed/27)+1;
+const waveFor = elapsed => Math.floor(elapsed/WAVE_TIME)+1;
 function create(seed,difficulty) {
   const state = {
     seed,difficulty,tune:levels[difficulty],random:rng(seed),time:0,kills:0,stage:0,since:0,
@@ -196,7 +197,7 @@ function enter(s,index) {
   Object.assign(s.p,{bind:0,drag:0,shove:0,vx:0,vy:0,lastMove:-Infinity});
   s.moveAngle=0;s.edgeHazard=null;s.edgePressure=0;s.edgeWait=1.55;
   s.edgeRandom=rng(s.seed^Math.imul(index+1,0x4a81bf53));s.ambushAfter=s.time+22;
-  s.enemies=[];s.shots=[];s.bolts=[];s.items=[];s.hazards=[];s.births=[];s.fields=[];
+  s.enemies=[];s.shots=[];s.bolts=[];s.items=[];s.hazards=[];s.births=[];s.fields=[];s.portals=[];
   s.spawner=index?3.0:.8;s.refreshNav=0;s.exitNotice=false;
   s.wave=1;s.essence=0;s.alphaSpawned=0;s.swarmKills=0;s.mini=s.time+FIRST_ALPHA_WAIT;
   s.finalSummon=null;
@@ -307,6 +308,7 @@ function hit(s,e,amount,b) {
   if(e.hp<=0)return;
   const plate=b.effect==='rail'?1:e.type===3?.78:e.mutation===1?.73:1;
   e.hp-=amount*plate*(e.boss&&e.wind>0?.81:1);e.flash=.12;
+  if(e.mini)e.regenAfter=s.time+2.4;
   emit(s,'hit',{x:e.x,y:e.y,color:b.color,heavy:amount>=90});
   if(e.hp>0)return;
   s.kills++;s.untouched++;
@@ -483,31 +485,38 @@ function bullets(s,dt) {
   s.enemies=s.enemies.filter(e=>e.hp>0);
 }
 function instantiate(s,b) {
-  const {kind,type,x,y,tactics}=b, data=species[type];
+  const {kind,type,x,y,tactics,remote}=b, data=species[type];
   const boss=kind==='boss', mini=kind==='mini';
   const power=1+s.stage*.12+Math.min(.30,(s.time-s.since)/630);
   const hp=(boss?5250:mini?350+data[3]*2.1:data[3])*s.tune.hp*(boss?1:power);
   const e={x,y,r:boss?BOSS_RADIUS:mini?Math.min(33,data[2]+10):data[2],hp,max:hp,
-    speed:data[4]*(1+s.stage*.028)*(boss?1.84:s.tune.pursuit*(mini?.91:1)),color:boss?'#faac94':data[1],
+    speed:data[4]*(1+s.stage*.028)*(boss?1.92:s.tune.pursuit*(mini?.91:1)),color:boss?'#faac94':data[1],
     type,mutation:0,mini,boss,face:0,k:1+s.random()*5,cool:.5+s.random()*1.8,
     wind:0,dash:0,rest:0,flash:0,dir:0,attack:'',step:0,phase:0,alert:0,guide:0,
     stun:0,chill:0,age:0,evolve:boss?Infinity:Math.max(6,(13+s.random()*16-s.stage*.85)/s.tune.evo),
-    flank:s.random()<.5?-1:1,ambush:false,tactics};
+    flank:s.random()<.5?-1:1,ambush:false,tactics,remote};
+  if(mini){
+    e.supportStyle=(s.stage+b.alphaIndex)%3;
+    e.supportAfter=s.time+7.5;
+    e.regenAfter=s.time;
+  }
   if(boss)s.final=e;
   s.enemies.push(e);
 }
-function spawn(s,kind='normal',side=null,tactics=null) {
+function spawn(s,kind='normal',side=null,tactics=null,view=null) {
   const p=s.p;
   const pool=species.map((d,i)=>i).filter(i=>i<=1+s.stage*2+Math.floor((s.time-s.since)/43));
   const type=kind==='boss'?7:kind==='mini'?[[1,3],[2,4],[3,6],[5,7],[4,8],[7,9]][s.stage][s.alphaSpawned]:pool[Math.floor(s.random()*pool.length)];
   for(let i=0;i<43;i++) {
     const a=i<16&&side!==null?side+(s.random()-.5)*(tactics?.5:1.35):s.random()*TAU;
-    const r=tactics?270+s.random()*180:kind==='mini'?250+s.random()*190:
+    const r=view?520+s.random()*910:tactics?270+s.random()*180:kind==='mini'?250+s.random()*190:
       (kind==='normal'?310:244)+s.random()*(kind==='normal'?445:385);
     const x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
+    if(view&&Math.abs(x-view.x)<view.halfWidth+65&&Math.abs(y-view.y)<view.halfHeight+65)continue;
     if(!clear(s.map,x,y,kind==='boss'?BOSS_RADIUS:41)||kind!=='normal'&&i<25&&blocked(s.map,p,{x,y},4)||s.births.some(b=>dist(b,{x,y})<54)||
       s.enemies.some(e=>dist(e,{x,y})<e.r+30))continue;
-    s.births.push({x,y,type,kind,tactics,time:kind==='boss'?1.85:kind==='mini'?1.25:tactics?1.38:.89});
+    s.births.push({x,y,type,kind,tactics,remote:!!view,alphaIndex:s.alphaSpawned,
+      time:kind==='boss'?1.85:kind==='mini'?1.25:tactics?1.38:.89});
     return true;
   }
   return false;
@@ -606,6 +615,49 @@ function trapAtEdge(s,dt){
   s.edgePressure=0;s.edgeWait=1.22+s.edgeRandom()*.83;
   emit(s,'edge-warning',{x:site.tip.x,y:site.tip.y,color:site.color,r:site.r});
 }
+function supportAlpha(s,e,dt){
+  if(s.time>=(e.regenAfter??0)&&e.hp<e.max){
+    e.hp=Math.min(e.max,e.hp+e.max*.012*dt);
+    e.regenerating=true;
+  }else e.regenerating=false;
+  if(s.time<(e.supportAfter??Infinity)||e.stun>0||dist(e,s.p)>610)return;
+  const allies=s.enemies.filter(o=>!o.mini&&!o.boss&&o.hp>0&&dist(o,e)<245);
+  e.supportAfter=s.time+(allies.length?12.2:2);
+  if(!allies.length)return;
+  const color=['#8dddc2','#d7a9ff','#ffd18b'][e.supportStyle];
+  emit(s,'alpha-signal',{x:e.x,y:e.y,color,r:185});
+  if(e.supportStyle!==1){
+    for(const o of allies.slice(0,8)){
+      o.hasteUntil=s.time+(e.supportStyle===0?4.3:2.6);
+      if(e.supportStyle===2)o.hp=Math.min(o.max,o.hp+o.max*.12);
+    }
+    return;
+  }
+  const {p}=s;
+  const rear=p.face+Math.PI;
+  for(const [i,o] of allies.slice(0,s.difficulty===2?2:1).entries()){
+    for(const offset of [i?-.45:.45,i?.77:-.77,i?-1.1:1.1]){
+      const x=p.x+Math.cos(rear+offset)*158,y=p.y+Math.sin(rear+offset)*158;
+      const point={x,y};
+      if(!clear(s.map,x,y,o.r+8)||s.portals.some(h=>dist(h,point)<55))continue;
+      s.portals.push({x,y,r:24,time:.96,source:e,mob:o,color});
+      break;
+    }
+  }
+}
+function resolvePortals(s,dt){
+  s.portals=s.portals.filter(h=>{
+    if(h.source.hp<=0||h.mob.hp<=0)return false;
+    h.time-=dt;
+    if(h.time>0)return true;
+    if(dist(s.p,h)>65&&clear(s.map,h.x,h.y,h.mob.r+5)&&
+      !s.enemies.some(e=>e!==h.mob&&e.hp>0&&dist(e,h)<e.r+h.mob.r+3)){
+      Object.assign(h.mob,{x:h.x,y:h.y,guide:0,alert:4,hasteUntil:s.time+2.5});
+      emit(s,'alpha-signal',{x:h.x,y:h.y,color:h.color,r:46});
+    }
+    return false;
+  });
+}
 function enemies(s,dt) {
   const {p,map}=s, night=darkness(s.time), zone=map.zone;
   const brush=zone.terrain==='brush' && map.terrain.some(o=>dist(o,p)<o.r);
@@ -626,7 +678,8 @@ function enemies(s,dt) {
       if(e.mutation===2)e.speed*=1.31;
       emit(s,'mutation',{x:e.x,y:e.y,color:mutations[e.mutation-1][1],r:e.r+33,id:e.mutation});
     }
-    if(e.mutation===5&&e.flash<=0)e.hp=Math.min(e.max,e.hp+e.max*dt*.065);
+    if(e.mini)supportAlpha(s,e,dt);
+    else if(e.mutation===5&&e.flash<=0)e.hp=Math.min(e.max,e.hp+e.max*dt*.065);
     if(e.stun>0)continue;
     e.flash-=dt;e.cool-=dt;e.rest-=dt;e.guide-=dt;
     if(e.boss){
@@ -641,7 +694,7 @@ function enemies(s,dt) {
     const blind=e.type===5, hunter=e.type===6||e.mutation===4;
     const sense=(blind?600:hunter?320+night*370:650-night*285)*s.tune.sense*(brush&&!blind?.60:1);
     const sight=d<Math.max(210,sense) && (blind || d<210 || !blocked(map,e,p) || e.type===8);
-    e.alert=sight||e.boss||e.mini||e.tactics&&e.age<8||d<440&&p.kick>.3 ? 3.8 : Math.max(0,e.alert-dt);
+    e.alert=sight||e.boss||e.mini||e.tactics&&e.age<8||e.remote&&e.age<15||d<440&&p.kick>.3 ? 3.8 : Math.max(0,e.alert-dt);
     if(e.wind>0){
       if(e.boss&&e.wind>.20&&(e.attack==='dash'||e.attack==='spit')){
         e.dir=angle(e,{x:p.x+p.vx*.25,y:p.y+p.vy*.25});e.face=e.dir;
@@ -650,7 +703,8 @@ function enemies(s,dt) {
       if(e.wind<=0)fireAttack(s,e);
     } else if(e.dash>0){
       e.dash-=dt;
-      const speed=e.boss?411+33*e.phase:(e.type===7?385:e.type===6?355:310)*(1+(s.tune.pursuit-1)*.6);
+      const boost=e.hasteUntil>s.time?1.20:1;
+      const speed=e.boss?424+33*e.phase:(e.type===7?385:e.type===6?355:310)*(1+(s.tune.pursuit-1)*.6)*boost;
       move(map,e,Math.cos(e.dir)*speed*dt,Math.sin(e.dir)*speed*dt);
       e.step+=dt*17;
       if(e.dash<=0)e.rest=e.boss?.88:.56;
@@ -694,7 +748,7 @@ function enemies(s,dt) {
           const gap=dist(o,e), wanted=o.r+e.r+8;
           if(gap>.01 && gap<wanted){const f=.85*(1-gap/wanted)/gap;vx+=(e.x-o.x)*f;vy+=(e.y-o.y)*f;}
         }
-        const boosted=aura.some(o=>o!==e && dist(o,e)<145);
+        const boosted=e.hasteUntil>s.time||aura.some(o=>o!==e && dist(o,e)<145);
         const speed=e.speed*(e.boss?1+.09*e.phase:e.tactics&&e.age<8?1.18:boosted?1.23:1)*(e.alert>0?1:.62)*(back?.75:1)*(e.chill>0?(e.boss?.84:.53):1)*(p.buffs[6]>0&&d<120?.66:1);
         move(map,e,vx*speed*dt,vy*speed*dt);
         e.step+=dt*(speed/12);
@@ -732,6 +786,7 @@ function enemies(s,dt) {
     } else h.life-=dt;
   }
   s.hazards=s.hazards.filter(h=>h.life>0);
+  resolvePortals(s,dt);
 }
 function update(s,input,dt) {
   if(s.mode!=='playing')return;
@@ -772,15 +827,15 @@ function update(s,input,dt) {
   s.spawner-=dt;
   const elapsed=s.time-s.since;
   s.wave=waveFor(elapsed);
-  const surging=elapsed%27<22, gate=s.essence>=ESSENCE;
+  const surging=elapsed%WAVE_TIME<16.5, gate=s.essence>=ESSENCE;
   if(s.spawner<=0){
     const extra=s.tune.reinforcements;
     const large=s.enemies.some(e=>e.mini||e.boss);
-    const waveCap=Math.min((s.stage===5?66:73)+extra,27+s.stage*7+s.wave*4+extra);
-    const cap=s.final?s.tune.supportCap:large?Math.min(waveCap,24+s.stage*5+extra):waveCap;
+    const waveCap=Math.min((s.stage===5?69:73)+extra,34+s.stage*7+s.wave*4+extra);
+    const cap=s.final?s.tune.supportCap:large?Math.min(waveCap,20+s.stage*4+extra):waveCap;
     const waveBonus=s.difficulty===2?Number(s.wave%2===1):1;
-    const group=s.final?2:surging?4+Math.floor(s.stage/3)-(large?1:0)+waveBonus:3;
-    const limit=surging?cap:Math.min(20+extra,cap);
+    const group=s.final?2:surging?5+Math.floor(s.stage/3)-(large?2:0)+waveBonus:4;
+    const limit=surging?cap:Math.min(26+extra,cap);
     if(s.enemies.length+s.births.length<limit){
       const side=s.random()*TAU;
       const ambush=(s.stage>=1||s.wave>=3)&&s.time>=s.ambushAfter&&surging&&!s.final;
@@ -788,12 +843,16 @@ function update(s,input,dt) {
         const flank=i%2?1:-1;
         const bearing=s.time-p.lastMove<1?s.moveAngle:p.face;
         if(ambush&&i<3)spawn(s,'normal',bearing+flank*(i===2?1.89:.72),flank);
-        else spawn(s,'normal',side+(i%3===2?Math.PI:0));
+        else {
+          const direction=side+(i%3===2?Math.PI:0);
+          if(i%3!==1||!input.view||!spawn(s,'normal',direction,null,input.view))spawn(s,'normal',direction);
+        }
       }
       if(ambush)s.ambushAfter=s.time+19+s.random()*9;
     }
     const tempo=s.final?s.tune.supportTempo:s.tune.tempo;
-    s.spawner=(s.final?3.1:surging?2.28-s.stage*.096:3.3)/tempo;
+    const waveInterval=s.difficulty===2?2.14:2.03;
+    s.spawner=(s.final?3.1:surging?waveInterval-s.stage*.075:2.85)/tempo;
   }
   if(!gate&&s.alphaSpawned<ESSENCE&&s.swarmKills>=alphaKills(s.stage,s.alphaSpawned)&&s.time>=s.mini&&
     !s.enemies.some(e=>e.mini)&&!s.births.some(b=>b.kind==='mini')&&spawn(s,'mini')){

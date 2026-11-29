@@ -290,7 +290,7 @@ function frame(ms){
     if(aiming&&Math.hypot(aimStick.x,aimStick.y)>.14)Object.assign(touchAim,{x:aimStick.x,y:aimStick.y});
     const aim=touch&&(aiming||!pointer.mouseAim&&!pointer.fire)?art.aimDirection(run.p,touchAim):art.aim(pointer.x,pointer.y);
     const moving=moveStick.id!==null&&Math.hypot(moveStick.x,moveStick.y)>.12;
-    const input={aimX:aim.x,aimY:aim.y,fire:pointer.fire||aiming,
+    const input={aimX:aim.x,aimY:aim.y,fire:pointer.fire||aiming,view:art.view(),
       x:moving?moveStick.x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),
       y:moving?moveStick.y:down('KeyS','ArrowDown')-down('KeyW','ArrowUp')};
     while(acc>=step && run.mode==='playing'){P.update(run,input,step);acc-=step;}

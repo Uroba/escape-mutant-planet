@@ -638,6 +638,10 @@ function creature(c,e,t) {
   c.save();c.translate(x,y);
   oval(c,r*.15,r*.17,r*1.21,r*.66,'#10233588');
   if(e.mini)oval(c,0,0,r*1.50,r*.94,'#c8a9f255');
+  if(e.regenerating)for(let i=0;i<4;i++){
+    const a=t*2.8+i*TAU/4;
+    oval(c,Math.cos(a)*r*.99,Math.sin(a)*r*.78-5,3.1,2.4,'#a4efca');
+  }
   if(e.type===9&&e.alert>0)oval(c,0,0,124+Math.sin(t*2)*15,91,'#d9abf312');
   c.translate(0,-r*.30-Math.abs(stride)*2-(e.dash>0&&type===1?9:0));c.rotate(e.face);
   const fill=lit(c,-r*.29,-r*.36,r*1.12,v,soft);
@@ -947,7 +951,7 @@ function make(canvas) {
   function event(e,quiet){
     const heavy=e.heavy;
     if(e.type==='arc'){if(arcs.length<35)arcs.push({...e,time:.14});return;}
-    const decorated=['shot','hit','kill','blast','pickup','warp','win','mutation','shield','collapse','structure-hit','boss-phase'];
+    const decorated=['shot','hit','kill','blast','pickup','warp','win','mutation','shield','collapse','structure-hit','boss-phase','alpha-signal'];
     if(!decorated.includes(e.type))return;
     const x=e.x+(e.type==='shot'?Math.cos(e.a)*25:0),y=e.y+(e.type==='shot'?Math.sin(e.a)*23-10:0);
     const count=e.type==='collapse'?36:e.type==='shot'?5:e.type==='kill'?19:e.type==='hit'||e.type==='structure-hit'?3:24;
@@ -965,7 +969,7 @@ function make(canvas) {
         slime.push({x:x+Math.cos(a)*r,y:y+Math.sin(a)*r,r:4+Math.random()*9,time:4+Math.random()*3,color:tint});
       }
     }
-    if(['blast','warp','win','pickup','mutation','shield','collapse','boss-phase'].includes(e.type)||heavy&&e.type==='kill'){
+    if(['blast','warp','win','pickup','mutation','shield','collapse','boss-phase','alpha-signal'].includes(e.type)||heavy&&e.type==='kill'){
       if(waves.length>=45)waves.shift();
       waves.push({x,y,r:e.r??(e.type==='pickup'?76:62),time:.46,color:tint,style:e.type});
     }
@@ -977,6 +981,9 @@ function make(canvas) {
   }
   function aimDirection(origin,direction){
     return {x:origin.x+direction.x*400,y:origin.y+direction.y*400/flatten};
+  }
+  function view(){
+    return camera?{x:camera.x,y:camera.y,halfWidth:width/(2*zoom),halfHeight:height/(2*zoom*flatten)}:null;
   }
   function terrainPass(m,t,view){
     c.drawImage(t,0,0);
@@ -1057,6 +1064,11 @@ function make(canvas) {
       ring(c,b.x,b.y,Math.max(9,r*.67),type+'85',1.5);
       line(c,[[b.x-7,b.y],[b.x+7,b.y]],type,1.3);
     }
+    for(const h of s.portals){
+      bloom(c,h.x,h.y,50,h.color);
+      ring(c,h.x,h.y,h.r,h.color,2.8);
+      ring(c,h.x,h.y,h.r*(1.02-h.time*.65),h.color+'ac',2);
+    }
     for(const h of s.hazards) if(h.wind>0){
       const hue=h.color??'#ff9c83';
       oval(c,h.x,h.y,h.r,h.r*.78,hue+'46');
@@ -1069,7 +1081,10 @@ function make(canvas) {
     const actors=[...decor.map(o=>({y:o.y,draw:()=>drawProp(c,o,time)})),
       ...s.enemies.filter(e=>Math.abs(e.x-camera.x)<width/(zoom*2)+e.r*2.2 && Math.abs(e.y-camera.y)<height/(zoom*flatten*2)+e.r*2.2+52).map(e=>({y:e.y,draw:()=>{
         const shade=e.boss||e.mini||e.wind>0?0:night*.76*clamp((dist(e,s.p)-175)/345,0,1);
-        c.globalAlpha=1-shade;creature(c,e,time);c.globalAlpha=1;
+        c.globalAlpha=1-shade;
+        if(e.hasteUntil>s.time)oval(c,e.x,e.y,e.r+9,(e.r+9)*.66,'#b8e7dc54');
+        creature(c,e,time);
+        c.globalAlpha=1;
       }})),{y:s.p.y,draw:()=>hero(c,s.p,s.time)}];
     actors.sort((a,b)=>a.y-b.y);
     for(const o of actors)o.draw();
@@ -1167,7 +1182,7 @@ function make(canvas) {
       }
     }
   }
-  return {render,event,aim,aimDirection};
+  return {render,event,aim,aimDirection,view};
 }
 globalThis.PlanetArt={make,iconSvg,buffSvg};
 })();

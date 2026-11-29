@@ -110,6 +110,8 @@ function make(volume) {
       tone(t+.027,f*.69,38,.14,.10,'sine');
     }else if(e.type==='edge-warning'){
       tone(t,235,338,.14,.12,'triangle');tone(t+.17,285,420,.17,.10,'sine');
+    }else if(e.type==='alpha-signal'){
+      tone(t,185,305,.21,.12,'triangle');tone(t+.08,277,491,.25,.09,'sine');
     }else if(e.type==='boss-phase'){
       tone(t,82,165,.42,.32,'triangle');tone(t+.09,171,68,.49,.18,'sine');
       burst(t,.48,1300,360,.21,'bandpass');
