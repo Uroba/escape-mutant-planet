@@ -76,15 +76,16 @@ function paintHud(){
   text('day','СЕКТОР '+(s.stage+1)+' / '+P.STAGES+' · ВОЛНА '+s.wave);
   text('zone',s.map.zone.name+' · '+(P.darkness(s.time)>.55?'ночь':'день'));
   text('mission',s.final?.hp>0?'Уничтожьте Хозяина':s.essence>=P.ESSENCE?(s.stage===P.STAGES-1?'Приближается Хозяин':'Проход открыт'):'Эссенции '+s.essence+' / '+P.ESSENCE);
-  const health=p.hp+'/'+p.max;
+  const health=p.hp+'/'+p.max+'/'+p.extra;
   if(cache.get('hearts')!==health){
     cache.set('hearts',health);
-    $('hearts').setAttribute('aria-label','Здоровье '+p.hp+' из '+p.max+' половинок сердца');
+    $('hearts').setAttribute('aria-label','Здоровье '+p.hp+' из '+p.max+' половинок сердца, запас '+p.extra);
     const outline='M12 21 3.2 12.6C-2 7.6 3.9 1.2 8.2 4.3L12 7l3.8-2.7C20.1 1.2 26 7.6 20.8 12.6Z';
-    $('hearts').innerHTML=Array.from({length:p.max/2},(_,i)=>{
-      const n=P.clamp(p.hp-i*2,0,2);
-      return '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="'+outline+'" fill="'+(n===2?'#ff849b':'#432c43')+'"/>'+
-        (n===1?'<path d="'+outline+'" fill="#ff849b" class="half-heart"/>':'')+'</svg>';
+    $('hearts').innerHTML=Array.from({length:(p.max+p.extra+1)>>1},(_,i)=>{
+      const extra=i>=p.max/2, color=extra?'#ffd666':'#ff849b';
+      const n=P.clamp((extra?p.max+p.extra:p.hp)-i*2,0,2);
+      return '<svg class="heart'+(extra?' extra-heart':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="'+outline+'" fill="'+(n===2?color:'#432c43')+'"/>'+
+        (n===1?'<path d="'+outline+'" fill="'+color+'" class="half-heart"/>':'')+'</svg>';
     }).join('');
   }
   const visible=p.buffs.map((value,i)=>Math.ceil(value)+':'+i).filter(a=>!a.startsWith('0:')).join('|');
@@ -171,7 +172,7 @@ document.addEventListener('visibilitychange',()=>{releaseControls();last=0;acc=0
 function frame(ms){
   const time=ms/1000, dt=P.clamp(last?time-last:0,0,.083);last=time;
   if(mode==='playing'&&!document.hidden){
-    acc+=dt;ui-=dt;
+    acc+=dt*run.tune.pace;ui-=dt;
     const down=(a,b)=>Number(keys.has(a)||keys.has(b));
     const aim=art.aim(pointer.x,pointer.y);
     const input={aimX:aim.x,aimY:aim.y,fire:pointer.fire,

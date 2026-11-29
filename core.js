@@ -46,9 +46,9 @@ const zones = [
   {name:'Инопланетные руины', bg:'#3b3a44', floor:'#61545a', line:'#8e7779', light:'#f7bf9d', dark:'#2b293c', count:40, prop:'ruin', terrain:'pulse'}
 ];
 const levels = [
-  {name:'Лёгкая', tempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
-  {name:'Средняя', tempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
-  {name:'Сложная', tempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
+  {name:'Лёгкая', pace:1, tempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
+  {name:'Средняя', pace:1.12, tempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
+  {name:'Сложная', pace:1.24, tempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
 ];
 const buffs = [
   ['»','Спринт','#86e5f7',14], ['✦','Перегрузка','#ffc983',13], ['≋','Ускоритель огня','#ff9e81',13],
@@ -86,6 +86,10 @@ function mapFor(seed, index) {
   for (let i=0;i<560 && solids.length<zone.count+20;i++) {
     const o = {x:100+random()*(W-200), y:100+random()*(H-200), r:22+random()*29, v:random(), structure:random()<.29};
     if (!inside(shape,o.x,o.y,o.r+36) || dist(o,start)<200 || exits.some(e=>dist(e,o)<125) || solids.some(s=>dist(s,o)<s.r+o.r+108)) continue;
+    if(o.structure){
+      o.hp=o.max=350+o.r*4+index*18;
+      o.reactive=o.v>.73;
+    }
     solids.push(o);
   }
   for (let i=0;i<2640;i++) {
@@ -104,7 +108,7 @@ function mapFor(seed, index) {
     }
     return {open, field:new Int16Array(open.length)};
   });
-  return {index, zone, start, exits, solids, decor, terrain, nav, ...shape};
+  return {index, zone, start, exits, solids, decor, terrain, nav, rubble:[], ...shape};
 }
 const node = i => ({x:(i%COLS+.5)*CELL,y:(Math.floor(i/COLS)+.5)*CELL});
 const cell = p => clamp(Math.floor(p.x/CELL),0,COLS-1)+clamp(Math.floor(p.y/CELL),0,ROWS-1)*COLS;
@@ -157,7 +161,7 @@ function create(seed,difficulty) {
   const state = {
     seed,difficulty,tune:levels[difficulty],random:rng(seed),time:0,kills:0,stage:0,since:0,
     mode:'playing',final:null,finalDead:false,result:null,refreshNav:0,
-    p:{x:0,y:0,r:13,hp:20,max:20,gun:0,ammo:guns[0][1],reload:0,cool:0,face:0,hurt:0,buffs:buffs.map(()=>0),moving:0,kick:0},
+    p:{x:0,y:0,r:13,hp:20,max:20,extra:0,gun:0,ammo:guns[0][1],reload:0,cool:0,face:0,hurt:0,buffs:buffs.map(()=>0),moving:0,kick:0},
     events:[],message:'Уничтожьте двух альф и соберите их эссенции',msgTime:6
   };
   enter(state,0);
@@ -170,7 +174,8 @@ function enter(s,index) {
   s.spawner=index?3.0:.8;s.refreshNav=0;s.exitNotice=false;
   s.supply=s.time+(index?45:31);
   s.wave=1;s.essence=0;s.alphaSpawned=0;s.mini=s.time+42;
-  s.kitAfter=s.time+38;s.lootAfter=s.time;s.lastGunDrop=null;s.untouched=0;
+  s.kitAfter=s.time+38;s.heartAfter=Math.max(s.heartAfter||0,s.time+30);
+  s.lootAfter=s.time;s.lastGunDrop=null;s.untouched=0;
   if(!index){
     drop(s,'gun',1,s.p.x+115,s.p.y-98,Infinity);
     drop(s,'gun',2,s.p.x-100,s.p.y+95,Infinity);
@@ -214,13 +219,18 @@ function pickup(s,dt) {
     if(i.life<=0)continue;
     const d=dist(i,p), pull=i.kind==='essence'?77:p.buffs[5]>0&&i.kind==='buff'?225:i.kind==='buff'?50:0;
     if(d<pull && d>24 && !blocked(s.map,i,p,3))move(s.map,i,(p.x-i.x)/d*240*dt,(p.y-i.y)/d*240*dt,7);
-    if(dist(i,p)>(i.kind==='gun'?25:31) || i.kind==='kit'&&p.hp===p.max)continue;
+    if(dist(i,p)>(i.kind==='gun'?25:31) || i.kind==='kit'&&p.hp===p.max ||
+      i.kind==='heart'&&p.hp===p.max&&p.extra>=6)continue;
     i.life=0;
     if(i.kind==='gun'){equip(s,i.id);say(s,guns[i.id][0]+' · '+guns[i.id][12],2.8);}
     if(i.kind==='kit'){p.hp=Math.min(p.max,p.hp+2);say(s,'Аптечка · +1 сердце',1.65);}
+    if(i.kind==='heart'){
+      if(p.hp<p.max){p.hp=Math.min(p.max,p.hp+2);say(s,'Золотое сердце · здоровье',2);}
+      else{p.extra=Math.min(6,p.extra+2);say(s,'Золотое сердце · запас жизни',2);}
+    }
     if(i.kind==='buff'){p.buffs[i.id]=buffs[i.id][3];say(s,buffs[i.id][1],1.55);}
     if(i.kind==='essence'){s.essence++;say(s,'Эссенция альфы · '+s.essence+' / '+ESSENCE,2.7);}
-    emit(s,'pickup',{...i,x:p.x,y:p.y,color:i.kind==='buff'?buffs[i.id][2]:i.kind==='gun'?guns[i.id][9]:i.kind==='kit'?'#a1f1be':'#ffdf95'});
+    emit(s,'pickup',{...i,x:p.x,y:p.y,color:i.kind==='buff'?buffs[i.id][2]:i.kind==='gun'?guns[i.id][9]:i.kind==='kit'?'#ffa5ac':'#ffdf95'});
   }
   s.items=s.items.filter(i=>i.life>0);
 }
@@ -253,7 +263,9 @@ function damage(s,amount) {
     if(id===7)for(const e of s.enemies)if(dist(p,e)<124)e.stun=Math.max(e.stun||0,.9);
     return;
   }
-  p.hp=Math.max(0,p.hp-Math.max(1,Math.round(amount*s.tune.damage)));
+  const incoming=Math.max(1,Math.round(amount*s.tune.damage));
+  p.hp=Math.max(0,p.hp-Math.max(0,incoming-p.extra));
+  p.extra=Math.max(0,p.extra-incoming);
   p.hurt=.86;
   for(const e of s.enemies){
     const d=dist(p,e);
@@ -289,7 +301,9 @@ function hit(s,e,amount,b) {
     s.hazards.push({x:e.x,y:e.y,r:62,wind:.76,life:.40,damage:3});
   }
   const roll=s.random()/s.tune.loot;
-  if(s.time>=s.kitAfter && s.p.hp<=s.p.max-3 && (roll<.035 || s.untouched>=68)){
+  if(roll>.083 && roll<.109 && s.time>=s.heartAfter && !s.items.some(i=>i.kind==='heart')){
+    if(drop(s,'heart',0,e.x,e.y,45))s.heartAfter=s.time+55;
+  } else if(s.time>=s.kitAfter && s.p.hp<=s.p.max-3 && (roll<.035 || s.untouched>=68)){
     if(drop(s,'kit',0,e.x,e.y,40)){s.kitAfter=s.time+28;s.untouched=0;}
   } else if(roll<.075 && s.time>=s.lootAfter){
     const id=gunDrop(s,false,s.lastGunDrop);
@@ -301,11 +315,46 @@ function hit(s,e,amount,b) {
   }
 }
 const explosive=new Set(['plasma','spore','gravity']);
+function damageStructure(s,o,amount){
+  o.hp-=amount;
+  if(o.hp>0)return;
+  const m=s.map;
+  m.solids.splice(m.solids.indexOf(o),1);
+  m.rubble.push(o);
+  // Previously blocked navigation cells are now candidates for reopening.
+  for(const [index,radius] of [17,32].entries()){
+    const open=m.nav[index].open, padding=o.r+radius;
+    for(let y=Math.max(0,Math.floor((o.y-padding)/CELL));y<=Math.min(ROWS-1,Math.floor((o.y+padding)/CELL));y++){
+      for(let x=Math.max(0,Math.floor((o.x-padding)/CELL));x<=Math.min(COLS-1,Math.floor((o.x+padding)/CELL));x++){
+        const i=x+y*COLS, p=node(i);
+        open[i]=+clear(m,p.x,p.y,radius);
+      }
+    }
+  }
+  s.refreshNav=0;
+  const color=o.reactive?'#ffbd82':m.zone.line;
+  const radius=o.reactive?147:o.r+19;
+  emit(s,'collapse',{x:o.x,y:o.y,r:radius,color,heavy:o.reactive});
+  if(!o.reactive)return;
+  const blast={effect:'collapse',color};
+  for(const e of s.enemies){
+    const d=dist(o,e);
+    if(d<radius+e.r)hit(s,e,250*(1-.58*clamp(d/radius,0,1)),blast);
+  }
+  if(dist(o,s.p)<radius+s.p.r)damage(s,Math.max(2,5*(1-dist(o,s.p)/radius)));
+  for(const other of [...m.solids]){
+    if(other.structure&&other.hp>0&&dist(o,other)<radius+other.r)damageStructure(s,other,115);
+  }
+}
 function blast(s,b,r,ratio=1,skip=null) {
   emit(s,'blast',{x:b.x,y:b.y,color:b.color,r,heavy:r>79,style:b.effect});
   for(const e of s.enemies){
     const d=dist(e,b);
     if(e!==skip&&d<r+e.r&&!blocked(s.map,b,e))hit(s,e,b.damage*ratio*(1-.54*clamp((d-e.r)/r,0,1)),b);
+  }
+  for(const o of [...s.map.solids]){
+    const d=dist(o,b);
+    if(o.structure&&o.hp>0&&d<r+o.r)damageStructure(s,o,b.damage*ratio*(1-.64*clamp((d-o.r)/r,0,1)));
   }
 }
 function weaponEffect(s,b,e) {
@@ -349,9 +398,13 @@ function bullets(s,dt) {
       b.vx=(s.p.x-b.x)/d*830;b.vy=(s.p.y-b.y)/d*830;
     }
     const x=b.x,y=b.y,tx=x+b.vx*dt,ty=y+b.vy*dt;
-    let wall=Infinity;
-    for(const o of s.map.solids)wall=Math.min(wall,segment(x,y,tx,ty,o));
+    let wall=Infinity, obstacle;
+    for(const o of s.map.solids){
+      const t=segment(x,y,tx,ty,o);
+      if(t<wall){wall=t;obstacle=o;}
+    }
     const collisions=[];
+    let enemyImpact=false;
     const radius=b.effect==='shock'?10+45*clamp((s.time-b.born)/.7,0,1):explosive.has(b.effect)?5:1.5;
     for(const e of s.enemies){
       if(e.hp<=0||b.hit.has(e))continue;
@@ -362,7 +415,7 @@ function bullets(s,dt) {
     for(const {t,e} of collisions){
       if(e.hp<=0)continue;
       b.x=x+(tx-x)*t;b.y=y+(ty-y)*t;
-      if(explosive.has(b.effect)){b.life=0;break;}
+      if(explosive.has(b.effect)){b.life=0;enemyImpact=true;break;}
       hit(s,e,b.damage,b);weaponEffect(s,b,e);b.hit.add(e);
       if(--b.pierce<=0){b.life=0;break;}
     }
@@ -370,13 +423,19 @@ function bullets(s,dt) {
       const t=Math.min(1,wall);
       b.x=x+(tx-x)*t;b.y=y+(ty-y)*t;
       b.life=wall<=1||!inside(s.map,b.x,b.y)?0:b.life-dt;
-      if(wall<=1&&!explosive.has(b.effect))emit(s,'hit',{x:b.x,y:b.y,color:b.color});
+      if(wall<=1&&!explosive.has(b.effect)){
+        if(obstacle.structure&&obstacle.hp>0)damageStructure(s,obstacle,b.damage);
+        emit(s,obstacle.structure?'structure-hit':'hit',{x:b.x,y:b.y,color:b.color});
+      }
     }
     if(b.effect==='disc'&&!b.returning&&b.life<=0&&inside(s.map,b.x,b.y)){
       b.x=x;b.y=y;b.turn=s.time;b.life=.79;
     }
     if(b.life<=0&&explosive.has(b.effect)){
-      if(wall<=1){b.x=x+(tx-x)*Math.max(0,wall-.60);b.y=y+(ty-y)*Math.max(0,wall-.60);}
+      if(wall<=1&&!enemyImpact){
+        const inset=Math.min(wall,1.25/Math.hypot(tx-x,ty-y));
+        b.x=x+(tx-x)*(wall-inset);b.y=y+(ty-y)*(wall-inset);
+      }
       const r=b.effect==='plasma'?116:b.effect==='gravity'?130:82;
       blast(s,b,r,b.effect==='plasma'?1:.55);
       if(b.effect!=='plasma'&&s.fields.length<24)s.fields.push({...b,r,time:b.effect==='gravity'?1.65:3.4,tick:0});

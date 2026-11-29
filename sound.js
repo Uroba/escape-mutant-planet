@@ -12,7 +12,7 @@ const soundtrack = {
 };
 function make(volume) {
   let ctx, master, fx, noise, tracks, playing, suspended=false;
-  let lastHit=-1,lastKill=-1,lastBlast=-1;
+  let lastHit=-1,lastKill=-1,lastBlast=-1,lastRubble=-1;
   const getLevel=()=>(+volume.value/100)**1.4;
   function unlock(){
     if(!ctx){
@@ -45,12 +45,12 @@ function make(volume) {
   }
   function play(track){track.play().catch(()=>{});}
   function setVolume(){if(ctx)master.gain.setTargetAtTime(getLevel(),ctx.currentTime,.055);}
-  function gain(when,length,level,dest=fx){
+  function gain(when,length,level,attack=.021){
     const g=ctx.createGain();
     g.gain.setValueAtTime(.0001,when);
-    g.gain.exponentialRampToValueAtTime(level,when+Math.min(.021,length*.18));
+    g.gain.exponentialRampToValueAtTime(level,when+Math.min(attack,length*.18));
     g.gain.exponentialRampToValueAtTime(.0001,when+length);
-    g.connect(dest);return g;
+    g.connect(fx);return g;
   }
   function tone(when,f,end,length,v,type='sine'){
     const o=ctx.createOscillator();o.type=type;
@@ -58,22 +58,45 @@ function make(volume) {
     o.frequency.exponentialRampToValueAtTime(Math.max(16,end),when+length);
     o.connect(gain(when,length,v));o.start(when);o.stop(when+length+.01);
   }
-  function burst(when,length,cut,end,v,type='lowpass'){
+  function burst(when,length,cut,end,v,type='lowpass',attack=.021){
     const src=ctx.createBufferSource(), filter=ctx.createBiquadFilter();
     src.buffer=noise;filter.type=type;filter.Q.value=type==='bandpass'?2.4:.75;
     filter.frequency.setValueAtTime(cut,when);
     filter.frequency.exponentialRampToValueAtTime(end,when+length);
-    src.connect(filter);filter.connect(gain(when,length,v));
+    src.connect(filter);filter.connect(gain(when,length,v,attack));
     src.start(when,Math.random()*.25);src.stop(when+length+.01);
+  }
+  function shot(id,t){
+    const [f,end,len,cut,power]=voices[id];
+    const variation=.92+Math.random()*.16;
+    const mechanical=id<2||id===5;
+    // The sharp muzzle crack precedes the pressure tail and cycling mechanism.
+    burst(t,.016+(id===1?.011:0),6800*variation,1580,mechanical?.49:.29,'highpass',.0007);
+    burst(t,.062+len*.39,390*variation,70,power*.84,'lowpass',.0015);
+    burst(t+.002,len*.86,cut*variation,Math.max(180,cut*.17),power*.62,'bandpass',.002);
+    burst(t+.026,.14+len*.65,970*variation,175,power*.24,'lowpass',.006);
+    if(mechanical){
+      burst(t+.026,.031,3500*variation,1800,.115,'bandpass',.001);
+      if(id!==1)burst(t+.052,.022,4600,2400,.08,'bandpass',.001);
+    }else{
+      tone(t+.007,f*variation,end,len,power*.26,id===2||id===8?'sawtooth':'triangle');
+      tone(t+.018,f*1.9*variation,end*1.7,len*.52,power*.058,'sine');
+    }
   }
   function event(e){
     if(!ctx||ctx.state!=='running')return;
     const t=ctx.currentTime;
     if(e.type==='shot'){
-      const [f,end,len,cut,power]=voices[e.id];
-      tone(t,f,end,len,.22*power,e.id===2||e.id===8?'sawtooth':'triangle');
-      tone(t,Math.max(f*1.82,180),end*1.8,len*.53,.085*power,'square');
-      burst(t,len*.71,cut,Math.max(160,cut*.15),.40*power,e.id===3?'bandpass':'lowpass');
+      shot(e.id,t);
+    }else if(e.type==='collapse'&&t-lastRubble>.095){
+      lastRubble=t;
+      burst(t,.40,980,86,e.heavy?.58:.37,'lowpass',.004);
+      if(e.heavy)tone(t,93,24,.41,.35,'triangle');
+      for(let i=0;i<4;i++)burst(t+i*.050,.075,1800+Math.random()*1800,420,.19,'bandpass',.002);
+    }else if(e.type==='structure-hit'&&t-lastHit>.058){
+      lastHit=t;
+      burst(t,.073,3150,750,.22,'bandpass',.0015);
+      tone(t,365,148,.06,.048,'triangle');
     }else if(e.type==='blast'&&t-lastBlast>.078){
       lastBlast=t;tone(t,117,23,.42,e.heavy?.44:.24,'triangle');
       burst(t,.43,3000,185,.43,'lowpass');burst(t+.035,.29,830,290,.17,'bandpass');
@@ -89,10 +112,10 @@ function make(volume) {
       tone(t,75,321,.34,.17,'sawtooth');tone(t+.03,138,665,.36,.09,'triangle');
       burst(t,.38,400,3600,.16,'bandpass');
     }else if(e.type==='pickup'||e.type==='shield'||e.type==='warp'){
-      const base=e.kind==='essence'?267:e.kind==='kit'?490:e.kind==='gun'?320:390+(e.id||0)*37;
+      const base=e.kind==='essence'?267:e.kind==='kit'?490:e.kind==='heart'?595:e.kind==='gun'?320:390+(e.id||0)*37;
       tone(t,base,base*1.36,.17,.15,'sine');
       tone(t+.045,base*1.5,base*2.1,.23,.09,'triangle');
-      if(e.kind==='essence'||e.type==='warp')tone(t+.12,base*2,base*2.66,.31,.11,'sine');
+      if(e.kind==='essence'||e.kind==='heart'||e.type==='warp')tone(t+.12,base*2,base*2.66,.31,.11,'sine');
     }else if(e.type==='arc')tone(t,715,94,.09,.039,'triangle');
     else if(e.type==='attack'){tone(t,e.heavy?103:157,35,.25,.11,'triangle');burst(t,.16,1060,220,.095);}
     else if(e.type==='hurt')tone(t,115,31,.28,.28,'triangle');
