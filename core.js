@@ -11,13 +11,14 @@ const bossPhases = [
   {name:'Пульсар',color:'#ffd777',cycle:['pulse','dash','rift','barrier','spit'],wind:.57,cool:2.09}
 ];
 const edges=[
-  {kind:'spikes',color:'#f1ae8c',notice:'Выступили шипы',reach:.16},
-  {kind:'vines',color:'#a7e393',notice:'Щупальца связали скафандр',reach:.18},
-  {kind:'gust',color:'#f7e0b5',notice:'Порыв ветра',reach:.19},
-  {kind:'shards',color:'#d9c1ff',notice:'Кристаллический разряд',reach:.17},
-  {kind:'mire',color:'#a5e7c6',notice:'Вязкая споровая пыль',reach:.20},
-  {kind:'arc',color:'#ffc38d',notice:'Разряд руин',reach:.18}
+  {kind:'spikes',color:'#e6b28f',notice:'Шипы на осыпи',reach:.073,r:30},
+  {kind:'vines',color:'#b6dd99',notice:'Корни удерживают скафандр',reach:.103,r:41},
+  {kind:'gust',color:'#f5d2b1',notice:'Порыв ветра',reach:.142,r:53},
+  {kind:'shards',color:'#d2bbff',notice:'Кристаллический разряд',reach:.086,r:36},
+  {kind:'mire',color:'#9de2c6',notice:'Вязкая споровая пыль',reach:.114,r:46},
+  {kind:'arc',color:'#edbd92',notice:'Разряд руин',reach:.102,r:37}
 ];
+const EDGE_WARNING=1.04, EDGE_ACTIVE=.80;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -62,9 +63,9 @@ const zones = [
   {name:'Инопланетные руины', bg:'#3b3a44', floor:'#61545a', line:'#8e7779', light:'#f7bf9d', dark:'#2b293c', count:40, prop:'ruin', terrain:'pulse'}
 ];
 const levels = [
-  {name:'Лёгкая', pace:1, tempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
-  {name:'Средняя', pace:1.12, tempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
-  {name:'Сложная', pace:1.24, tempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
+  {name:'Лёгкая', pace:1, tempo:.79, pursuit:1, reinforcements:0, supportCap:18, supportTempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
+  {name:'Средняя', pace:1.12, tempo:1.075, pursuit:1.075, reinforcements:4, supportCap:17, supportTempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
+  {name:'Сложная', pace:1.24, tempo:1.27, pursuit:1.12, reinforcements:7, supportCap:20, supportTempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
 ];
 const buffs = [
   ['»','Спринт','#86e5f7',14], ['✦','Перегрузка','#ffc983',13], ['≋','Ускоритель огня','#ff9e81',13],
@@ -126,8 +127,8 @@ function mapFor(seed, index) {
   });
   const edgeSites=Array.from({length:50},(_,i)=>{
     const a=(i/50)*TAU+side;
-    const {x,y}=edgePoint(shape,a,.019), tip=edgePoint(shape,a,edges[index].reach);
-    return {x,y,tip,r:66,...edges[index]};
+    const {x,y}=edgePoint(shape,a,.009), tip=edgePoint(shape,a,edges[index].reach);
+    return {x,y,tip,...edges[index]};
   });
   return {index, zone, start, exits, solids, decor, terrain, nav, edgeSites, rubble:[], ...shape};
 }
@@ -192,7 +193,8 @@ function enter(s,index) {
   s.stage=index;s.since=s.time;s.map=mapFor(s.seed,index);
   Object.assign(s.p,s.map.start);
   Object.assign(s.p,{bind:0,drag:0,shove:0,vx:0,vy:0,lastMove:-Infinity});
-  s.moveAngle=0;s.edgeHazard=null;s.edgePressure=0;s.ambushAfter=s.time+22;
+  s.moveAngle=0;s.edgeHazard=null;s.edgePressure=0;s.edgeWait=1.55;
+  s.edgeRandom=rng(s.seed^Math.imul(index+1,0x4a81bf53));s.ambushAfter=s.time+22;
   s.enemies=[];s.shots=[];s.bolts=[];s.items=[];s.hazards=[];s.births=[];s.fields=[];
   s.spawner=index?3.0:.8;s.refreshNav=0;s.exitNotice=false;
   s.supply=s.time+(index?45:31);
@@ -490,7 +492,7 @@ function instantiate(s,b) {
   const power=1+s.stage*.12+Math.min(.30,(s.time-s.since)/630);
   const hp=(boss?5250:mini?350+data[3]*2.1:data[3])*s.tune.hp*(boss?1:power);
   const e={x,y,r:boss?BOSS_RADIUS:mini?Math.min(33,data[2]+10):data[2],hp,max:hp,
-    speed:data[4]*(1+s.stage*.028)*(boss?1.84:mini?.91:1),color:boss?'#faac94':data[1],
+    speed:data[4]*(1+s.stage*.028)*(boss?1.84:s.tune.pursuit*(mini?.91:1)),color:boss?'#faac94':data[1],
     type,mutation:0,mini,boss,face:0,k:1+s.random()*5,cool:.5+s.random()*1.8,
     wind:0,dash:0,rest:0,flash:0,dir:0,attack:'',step:0,phase:0,alert:0,guide:0,
     stun:0,chill:0,age:0,evolve:boss?Infinity:Math.max(6,(13+s.random()*16-s.stage*.85)/s.tune.evo),
@@ -579,7 +581,8 @@ function trapAtEdge(s,dt){
     const {site}=active;
     active.time-=dt;
     if(active.time<=0){s.edgeHazard=null;return;}
-    if(active.time>active.open||active.hit||segment(site.x,site.y,site.tip.x,site.tip.y,p,site.r+p.r)>1)return;
+    if(active.time>active.open-.085||active.time<.115||active.hit||
+      segment(site.x,site.y,site.tip.x,site.tip.y,p,site.r+p.r)>1)return;
     active.hit=true;
     if(site.kind==='vines')p.bind=1.23;
     else if(site.kind==='gust'){
@@ -593,17 +596,17 @@ function trapAtEdge(s,dt){
     say(s,site.notice,1.6);
     return;
   }
-  if(inside(map,p.x,p.y,218)){s.edgePressure=Math.max(0,s.edgePressure-dt*1.5);return;}
-  if((s.edgePressure+=dt)<4.4)return;
-  const target={x:p.x+p.vx*.72,y:p.y+p.vy*.72};
+  if(inside(map,p.x,p.y,182)){s.edgePressure=Math.max(0,s.edgePressure-dt*1.4);return;}
+  if((s.edgePressure+=dt)<s.edgeWait)return;
+  const target={x:p.x+p.vx*.68,y:p.y+p.vy*.68};
   const nearest=map.edgeSites.map(site=>{
     const dx=site.tip.x-site.x,dy=site.tip.y-site.y;
     const t=clamp(((target.x-site.x)*dx+(target.y-site.y)*dy)/(dx*dx+dy*dy),0,1);
     return {site,d:Math.hypot(target.x-site.x-dx*t,target.y-site.y-dy*t)};
   }).sort((a,b)=>a.d-b.d);
-  const site=nearest[s.random()<.72?0:Math.floor(s.random()*3)].site;
-  s.edgeHazard={site,time:1.96,open:.93,hit:false};
-  s.edgePressure=0;
+  const site=nearest[s.edgeRandom()<.84?0:1].site;
+  s.edgeHazard={site,time:EDGE_WARNING+EDGE_ACTIVE,open:EDGE_ACTIVE,warning:EDGE_WARNING,hit:false};
+  s.edgePressure=0;s.edgeWait=1.22+s.edgeRandom()*.83;
   emit(s,'edge-warning',{x:site.tip.x,y:site.tip.y,color:site.color,r:site.r});
 }
 function enemies(s,dt) {
@@ -650,7 +653,7 @@ function enemies(s,dt) {
       if(e.wind<=0)fireAttack(s,e);
     } else if(e.dash>0){
       e.dash-=dt;
-      const speed=e.boss?411+33*e.phase:e.type===7?385:e.type===6?355:310;
+      const speed=e.boss?411+33*e.phase:(e.type===7?385:e.type===6?355:310)*(1+(s.tune.pursuit-1)*.6);
       move(map,e,Math.cos(e.dir)*speed*dt,Math.sin(e.dir)*speed*dt);
       e.step+=dt*17;
       if(e.dash<=0)e.rest=e.boss?.88:.56;
@@ -779,10 +782,11 @@ function update(s,input,dt) {
     s.supply+=drop(s,'gun',gunDrop(s,true),x,y,58)?59:3;
   }
   if(s.spawner<=0){
-    const cap=s.final?18+s.difficulty*4:Math.min(s.stage===5?63:69,21+s.stage*7+s.wave*4);
+    const extra=s.tune.reinforcements;
+    const cap=s.final?s.tune.supportCap:Math.min((s.stage===5?63:69)+extra,21+s.stage*7+s.wave*4+extra);
     const large=s.enemies.some(e=>e.mini||e.boss);
-    const group=s.final?2:surging?4+Math.floor(s.stage/3)-(large?1:0):2;
-    if(s.enemies.length+s.births.length<(surging?cap:Math.min(14,cap))){
+    const group=s.final?2:surging?4+Math.floor(s.stage/3)-(large?1:0)+Number(s.difficulty===2&&s.wave%2===1):2;
+    if(s.enemies.length+s.births.length<(surging?cap:Math.min(14+extra,cap))){
       const side=s.random()*TAU;
       const ambush=(s.stage>=1||s.wave>=3)&&s.time>=s.ambushAfter&&surging&&!s.final;
       for(let i=0;i<group && s.enemies.length+s.births.length<cap;i++){
@@ -793,7 +797,8 @@ function update(s,input,dt) {
       }
       if(ambush)s.ambushAfter=s.time+19+s.random()*9;
     }
-    s.spawner=(s.final?3.3:surging?2.5-s.stage*.105:3.7)/s.tune.tempo;
+    const tempo=s.final?s.tune.supportTempo:s.tune.tempo;
+    s.spawner=(s.final?3.3:surging?2.5-s.stage*.105:3.7)/tempo;
   }
   if(!gate&&s.alphaSpawned<ESSENCE&&s.swarmKills>=alphaKills(s.stage,s.alphaSpawned)&&s.time>=s.mini&&
     !s.enemies.some(e=>e.mini)&&!s.births.some(b=>b.kind==='mini')&&spawn(s,'mini')){
