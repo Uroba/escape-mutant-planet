@@ -6,9 +6,17 @@ const alphaKills = (stage,index) => index===0 ? 22+stage*4 : 52+stage*9;
 const FINAL_KILLS = 28, FINAL_WAIT = 12;
 const BOSS_RADIUS = 52;
 const bossPhases = [
-  {name:'Пробуждение',color:'#ffbf94',cycle:['dash','spit','dash','spit'],wind:.91,cool:3.35},
-  {name:'Разлом',color:'#edb3ff',cycle:['rise','ring','dash','spit'],wind:.84,cool:3.02},
-  {name:'Пульсар',color:'#ffd777',cycle:['pulse','dash','rift','spit'],wind:.76,cool:2.6}
+  {name:'Пробуждение',color:'#ffbf94',cycle:['dash','spit','barrier'],wind:.74,cool:2.78},
+  {name:'Разлом',color:'#edb3ff',cycle:['rise','barrier','ring','dash'],wind:.66,cool:2.42},
+  {name:'Пульсар',color:'#ffd777',cycle:['pulse','dash','rift','barrier','spit'],wind:.57,cool:2.09}
+];
+const edges=[
+  {kind:'spikes',color:'#f1ae8c',notice:'Выступили шипы',reach:.16},
+  {kind:'vines',color:'#a7e393',notice:'Щупальца связали скафандр',reach:.18},
+  {kind:'gust',color:'#f7e0b5',notice:'Порыв ветра',reach:.19},
+  {kind:'shards',color:'#d9c1ff',notice:'Кристаллический разряд',reach:.17},
+  {kind:'mire',color:'#a5e7c6',notice:'Вязкая споровая пыль',reach:.20},
+  {kind:'arc',color:'#ffc38d',notice:'Разряд руин',reach:.18}
 ];
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -116,7 +124,12 @@ function mapFor(seed, index) {
     }
     return {radius, open, field:new Int16Array(open.length)};
   });
-  return {index, zone, start, exits, solids, decor, terrain, nav, rubble:[], ...shape};
+  const edgeSites=Array.from({length:50},(_,i)=>{
+    const a=(i/50)*TAU+side;
+    const {x,y}=edgePoint(shape,a,.019), tip=edgePoint(shape,a,edges[index].reach);
+    return {x,y,tip,r:66,...edges[index]};
+  });
+  return {index, zone, start, exits, solids, decor, terrain, nav, edgeSites, rubble:[], ...shape};
 }
 const node = i => ({x:(i%COLS+.5)*CELL,y:(Math.floor(i/COLS)+.5)*CELL});
 const cell = p => clamp(Math.floor(p.x/CELL),0,COLS-1)+clamp(Math.floor(p.y/CELL),0,ROWS-1)*COLS;
@@ -178,6 +191,8 @@ function create(seed,difficulty) {
 function enter(s,index) {
   s.stage=index;s.since=s.time;s.map=mapFor(s.seed,index);
   Object.assign(s.p,s.map.start);
+  Object.assign(s.p,{bind:0,drag:0,shove:0,vx:0,vy:0,lastMove:-Infinity});
+  s.moveAngle=0;s.edgeHazard=null;s.edgePressure=0;s.ambushAfter=s.time+22;
   s.enemies=[];s.shots=[];s.bolts=[];s.items=[];s.hazards=[];s.births=[];s.fields=[];
   s.spawner=index?3.0:.8;s.refreshNav=0;s.exitNotice=false;
   s.supply=s.time+(index?45:31);
@@ -325,24 +340,26 @@ function hit(s,e,amount,b) {
   }
 }
 const explosive=new Set(['plasma','spore','gravity']);
+function refreshCells(s,o){
+  for(const {radius,open} of s.map.nav){
+    const padding=o.r+radius;
+    for(let y=Math.max(0,Math.floor((o.y-padding)/CELL));y<=Math.min(ROWS-1,Math.floor((o.y+padding)/CELL));y++){
+      for(let x=Math.max(0,Math.floor((o.x-padding)/CELL));x<=Math.min(COLS-1,Math.floor((o.x+padding)/CELL));x++){
+        const i=x+y*COLS, p=node(i);
+        open[i]=+clear(s.map,p.x,p.y,radius);
+      }
+    }
+  }
+  s.refreshNav=0;
+}
 function damageStructure(s,o,amount){
   o.hp-=amount;
   if(o.hp>0)return;
   const m=s.map;
   m.solids.splice(m.solids.indexOf(o),1);
-  m.rubble.push(o);
-  // Previously blocked navigation cells are now candidates for reopening.
-  for(const {radius,open} of m.nav){
-    const padding=o.r+radius;
-    for(let y=Math.max(0,Math.floor((o.y-padding)/CELL));y<=Math.min(ROWS-1,Math.floor((o.y+padding)/CELL));y++){
-      for(let x=Math.max(0,Math.floor((o.x-padding)/CELL));x<=Math.min(COLS-1,Math.floor((o.x+padding)/CELL));x++){
-        const i=x+y*COLS, p=node(i);
-        open[i]=+clear(m,p.x,p.y,radius);
-      }
-    }
-  }
-  s.refreshNav=0;
-  const color=o.reactive?'#ffbd82':m.zone.line;
+  refreshCells(s,o);
+  if(!o.barrier)m.rubble.push(o);
+  const color=o.barrier?o.color:o.reactive?'#ffbd82':m.zone.line;
   const radius=o.reactive?147:o.r+19;
   emit(s,'collapse',{x:o.x,y:o.y,r:radius,color,heavy:o.reactive});
   if(!o.reactive)return;
@@ -468,30 +485,30 @@ function bullets(s,dt) {
   s.enemies=s.enemies.filter(e=>e.hp>0);
 }
 function instantiate(s,b) {
-  const {kind,type,x,y}=b, data=species[type];
+  const {kind,type,x,y,tactics}=b, data=species[type];
   const boss=kind==='boss', mini=kind==='mini';
   const power=1+s.stage*.12+Math.min(.30,(s.time-s.since)/630);
-  const hp=(boss?3510:mini?350+data[3]*2.1:data[3])*s.tune.hp*(boss?1:power);
+  const hp=(boss?5250:mini?350+data[3]*2.1:data[3])*s.tune.hp*(boss?1:power);
   const e={x,y,r:boss?BOSS_RADIUS:mini?Math.min(33,data[2]+10):data[2],hp,max:hp,
-    speed:data[4]*(1+s.stage*.028)*(boss?1.2:mini?.91:1),color:boss?'#faac94':data[1],
+    speed:data[4]*(1+s.stage*.028)*(boss?1.84:mini?.91:1),color:boss?'#faac94':data[1],
     type,mutation:0,mini,boss,face:0,k:1+s.random()*5,cool:.5+s.random()*1.8,
     wind:0,dash:0,rest:0,flash:0,dir:0,attack:'',step:0,phase:0,alert:0,guide:0,
     stun:0,chill:0,age:0,evolve:boss?Infinity:Math.max(6,(13+s.random()*16-s.stage*.85)/s.tune.evo),
-    flank:s.random()<.5?-1:1,ambush:false};
+    flank:s.random()<.5?-1:1,ambush:false,tactics};
   if(boss)s.final=e;
   s.enemies.push(e);
 }
-function spawn(s,kind='normal',side=null) {
+function spawn(s,kind='normal',side=null,tactics=null) {
   const p=s.p;
   const pool=species.map((d,i)=>i).filter(i=>i<=1+s.stage*2+Math.floor((s.time-s.since)/43));
   const type=kind==='boss'?7:kind==='mini'?[[1,3],[2,4],[3,6],[5,7],[4,8],[7,9]][s.stage][s.alphaSpawned]:pool[Math.floor(s.random()*pool.length)];
   for(let i=0;i<43;i++) {
-    const a=i<16&&side!==null?side+(s.random()-.5)*1.35:s.random()*TAU;
-    const r=(kind==='normal'?310:244)+s.random()*(kind==='normal'?445:385);
+    const a=i<16&&side!==null?side+(s.random()-.5)*(tactics?.5:1.35):s.random()*TAU;
+    const r=tactics?270+s.random()*180:(kind==='normal'?310:244)+s.random()*(kind==='normal'?445:385);
     const x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
     if(!clear(s.map,x,y,kind==='boss'?BOSS_RADIUS:41)||kind!=='normal'&&i<25&&blocked(s.map,p,{x,y},4)||s.births.some(b=>dist(b,{x,y})<54)||
       s.enemies.some(e=>dist(e,{x,y})<e.r+30))continue;
-    s.births.push({x,y,type,kind,time:kind==='boss'?1.85:kind==='mini'?1.25:.89});
+    s.births.push({x,y,type,kind,tactics,time:kind==='boss'?1.85:kind==='mini'?1.25:tactics?1.38:.89});
     return true;
   }
   return false;
@@ -522,28 +539,72 @@ function steer(s,e,target) {
 }
 function fireAttack(s,e) {
   emit(s,'attack',{x:e.x,y:e.y,heavy:e.boss||e.mini});
-  if(e.attack==='dash') {e.dash=e.boss?.83:e.type===7?.62:.37;return;}
+  if(e.attack==='dash') {e.dash=e.boss?.78:e.type===7?.62:.37;return;}
   if(e.attack==='spit') {
     const count=e.boss?5+e.phase*2:e.mini?5:1;
-    for(let i=0;i<count;i++) projectile(s,e,e.dir+(i-(count-1)/2)*.19,e.boss?290+e.phase*24:245,e.boss?4:3);
+    for(let i=0;i<count;i++) projectile(s,e,e.dir+(i-(count-1)/2)*.16,e.boss?365+e.phase*32:245,e.boss?4:3);
   }
   if(e.attack==='ring'||e.attack==='pulse') {
     const count=e.mini?(e.type===9?10:7):e.attack==='pulse'?14:12;
     for(let i=0;i<count;i++){
       const a=e.dir+i*TAU/count;
-      projectile(s,e,a,238+18*e.phase,3,8);
-      if(e.attack==='pulse')projectile(s,e,a+Math.PI/count,232,4,8,.43);
+      projectile(s,e,a,e.boss?298+34*e.phase:238,3,8);
+      if(e.attack==='pulse')projectile(s,e,a+Math.PI/count,315,4,8,.34);
     }
   }
   if(e.attack==='rise'||e.attack==='rift') {
     const {p}=s, rift=e.attack==='rift', length=rift?2:1;
     for(let i=-length;i<=length;i++) if(s.hazards.length<24){
-      const x=p.x-Math.sin(e.dir)*i*124,y=p.y+Math.cos(e.dir)*i*124;
-      if(clear(s.map,x,y,8))s.hazards.push({x,y,r:rift?60:53,wind:.83+Math.abs(i)*.18,life:.44,
+      const lead=rift?.34:.18;
+      const x=p.x+p.vx*lead-Math.sin(e.dir)*i*124,y=p.y+p.vy*lead+Math.cos(e.dir)*i*124;
+      if(clear(s.map,x,y,8))s.hazards.push({x,y,r:rift?65:55,wind:(rift?.56:.67)+Math.abs(i)*.13,life:.44,
         damage:rift?5:4,color:bossPhases[e.phase].color});
     }
   }
-  e.rest=e.boss?1.07-e.phase*.10:.33;
+  if(e.attack==='barrier'){
+    const {p}=s, front=s.time-p.lastMove<1?s.moveAngle:p.face;
+    const x=p.x+Math.cos(front)*179,y=p.y+Math.sin(front)*179;
+    const count=e.phase===2?3:2;
+    for(let i=0;i<count&&s.hazards.length<24;i++){
+      const shift=(i-(count-1)/2)*73;
+      const ox=x-Math.sin(front)*shift,oy=y+Math.cos(front)*shift;
+      if(clear(s.map,ox,oy,30))s.hazards.push({x:ox,y:oy,kind:'barrier',r:29,wind:.68,life:.25,color:bossPhases[e.phase].color});
+    }
+  }
+  e.rest=e.boss?.82-e.phase*.09:.33;
+}
+function trapAtEdge(s,dt){
+  const {p,map}=s, active=s.edgeHazard;
+  if(active){
+    const {site}=active;
+    active.time-=dt;
+    if(active.time<=0){s.edgeHazard=null;return;}
+    if(active.time>active.open||active.hit||segment(site.x,site.y,site.tip.x,site.tip.y,p,site.r+p.r)>1)return;
+    active.hit=true;
+    if(site.kind==='vines')p.bind=1.23;
+    else if(site.kind==='gust'){
+      const a=angle(site,site.tip);
+      p.shove=.52;p.shoveX=Math.cos(a)*430;p.shoveY=Math.sin(a)*430;
+    }else if(site.kind==='mire')p.drag=2.5;
+    else{
+      damage(s,site.kind==='arc'?3:2,'terrain');
+      if(site.kind==='shards')p.drag=1.35;
+    }
+    say(s,site.notice,1.6);
+    return;
+  }
+  if(inside(map,p.x,p.y,218)){s.edgePressure=Math.max(0,s.edgePressure-dt*1.5);return;}
+  if((s.edgePressure+=dt)<4.4)return;
+  const target={x:p.x+p.vx*.72,y:p.y+p.vy*.72};
+  const nearest=map.edgeSites.map(site=>{
+    const dx=site.tip.x-site.x,dy=site.tip.y-site.y;
+    const t=clamp(((target.x-site.x)*dx+(target.y-site.y)*dy)/(dx*dx+dy*dy),0,1);
+    return {site,d:Math.hypot(target.x-site.x-dx*t,target.y-site.y-dy*t)};
+  }).sort((a,b)=>a.d-b.d);
+  const site=nearest[s.random()<.72?0:Math.floor(s.random()*3)].site;
+  s.edgeHazard={site,time:1.96,open:.93,hit:false};
+  s.edgePressure=0;
+  emit(s,'edge-warning',{x:site.tip.x,y:site.tip.y,color:site.color,r:site.r});
 }
 function enemies(s,dt) {
   const {p,map}=s, night=darkness(s.time), zone=map.zone;
@@ -580,16 +641,19 @@ function enemies(s,dt) {
     const blind=e.type===5, hunter=e.type===6||e.mutation===4;
     const sense=(blind?600:hunter?320+night*370:650-night*285)*s.tune.sense*(brush&&!blind?.60:1);
     const sight=d<Math.max(210,sense) && (blind || d<210 || !blocked(map,e,p) || e.type===8);
-    e.alert=sight||e.boss||e.mini||d<440&&p.kick>.3 ? 3.8 : Math.max(0,e.alert-dt);
+    e.alert=sight||e.boss||e.mini||e.tactics&&e.age<8||d<440&&p.kick>.3 ? 3.8 : Math.max(0,e.alert-dt);
     if(e.wind>0){
+      if(e.boss&&e.wind>.20&&(e.attack==='dash'||e.attack==='spit')){
+        e.dir=angle(e,{x:p.x+p.vx*.25,y:p.y+p.vy*.25});e.face=e.dir;
+      }
       e.wind-=dt;
       if(e.wind<=0)fireAttack(s,e);
     } else if(e.dash>0){
       e.dash-=dt;
-      const speed=e.boss?350+19*e.phase:e.type===7?385:e.type===6?355:310;
+      const speed=e.boss?411+33*e.phase:e.type===7?385:e.type===6?355:310;
       move(map,e,Math.cos(e.dir)*speed*dt,Math.sin(e.dir)*speed*dt);
       e.step+=dt*17;
-      if(e.dash<=0)e.rest=e.boss?1.2:.56;
+      if(e.dash<=0)e.rest=e.boss?.88:.56;
     } else if(e.rest<=0) {
       const dash=e.type===1||e.type===7||e.mutation===4||e.mini&&[2,3,5,6,8].includes(e.type);
       const spit=e.type===4||e.mutation===3;
@@ -605,6 +669,10 @@ function enemies(s,dt) {
         if(e.alert<=0){
           const a=s.time*.32+e.k*7;
           target={x:p.x+Math.cos(a)*460,y:p.y+Math.sin(a)*460};
+        } else if(e.tactics&&e.age<8&&d>80){
+          const lateral=e.tactics*112, front=s.moveAngle??p.face;
+          const flank={x:p.x+p.vx*.63-Math.sin(front)*lateral,y:p.y+p.vy*.63+Math.cos(front)*lateral};
+          if(clear(map,flank.x,flank.y,e.r))target=flank;
         } else if((e.type===6||e.type===8||e.mutation===4) && d<540) {
           const bearing=Math.atan2(e.y-p.y,e.x-p.x);
           const rear=p.face+Math.PI;
@@ -627,7 +695,7 @@ function enemies(s,dt) {
           if(gap>.01 && gap<wanted){const f=.85*(1-gap/wanted)/gap;vx+=(e.x-o.x)*f;vy+=(e.y-o.y)*f;}
         }
         const boosted=aura.some(o=>o!==e && dist(o,e)<145);
-        const speed=e.speed*(e.boss?1+.085*e.phase:boosted?1.23:1)*(e.alert>0?1:.62)*(back?.75:1)*(e.chill>0?(e.boss?.84:.53):1)*(p.buffs[6]>0&&d<120?.66:1);
+        const speed=e.speed*(e.boss?1+.09*e.phase:e.tactics&&e.age<8?1.18:boosted?1.23:1)*(e.alert>0?1:.62)*(back?.75:1)*(e.chill>0?(e.boss?.84:.53):1)*(p.buffs[6]>0&&d<120?.66:1);
         move(map,e,vx*speed*dt,vy*speed*dt);
         e.step+=dt*(speed/12);
       }
@@ -649,6 +717,15 @@ function enemies(s,dt) {
     if(h.wind>0){
       h.wind-=dt;
       if(h.wind<=0){
+        if(h.kind==='barrier'){
+          if(dist(h,p)>h.r+p.r+4&&clear(map,h.x,h.y,h.r)&&
+            !s.enemies.some(e=>e.hp>0&&dist(h,e)<h.r+e.r+2)){
+            const o={x:h.x,y:h.y,r:h.r,structure:true,barrier:true,color:h.color,hp:175,max:175,until:s.time+6.5};
+            map.solids.push(o);refreshCells(s,o);
+            emit(s,'mutation',{x:o.x,y:o.y,color:o.color,r:58});
+          }
+          continue;
+        }
         emit(s,'blast',{x:h.x,y:h.y,color:h.color??'#ff8279',r:h.r});
         if(dist(h,p)<h.r+p.r-3)damage(s,h.damage);
       }
@@ -661,18 +738,36 @@ function update(s,input,dt) {
   s.time+=dt; s.msgTime-=dt;
   const p=s.p;
   p.hurt=Math.max(0,p.hurt-dt);p.kick=Math.max(0,p.kick-dt*8);
+  p.bind=Math.max(0,p.bind-dt);p.drag=Math.max(0,p.drag-dt);
   p.buffs=p.buffs.map(t=>Math.max(0,t-dt));p.cool-=dt;
   if(p.reload>0){p.reload-=dt;if(p.reload<=0){p.reload=0;p.ammo=guns[p.gun][1];emit(s,'reload');}}
   const terrain=s.map.terrain.find(o=>dist(o,p)<o.r);
   const mire=terrain&&s.map.zone.terrain==='mire';
   const motion=Math.hypot(input.x,input.y);
   const pulse=terrain && s.map.zone.terrain==='pulse' && Math.sin(s.time*2.2+terrain.v*6)>0;
-  const speed=232*(p.buffs[0]>0?1.37:1)*(mire?.79:pulse?1.16:1);
+  const speed=232*(p.buffs[0]>0?1.37:1)*(mire?.79:pulse?1.16:1)*(p.drag>0?.61:1);
   p.moving+=(Math.min(motion,1)-p.moving)*Math.min(1,dt*14);
-  if(motion)move(s.map,p,input.x/Math.max(1,motion)*speed*dt,input.y/Math.max(1,motion)*speed*dt);
+  const x=p.x,y=p.y;
+  if(motion&&p.bind<=0){
+    s.moveAngle=Math.atan2(input.y,input.x);p.lastMove=s.time;
+    move(s.map,p,input.x/Math.max(1,motion)*speed*dt,input.y/Math.max(1,motion)*speed*dt);
+  }
+  if(p.shove>0){
+    p.shove-=dt;move(s.map,p,p.shoveX*dt,p.shoveY*dt);
+  }
+  p.vx=(p.x-x)/dt;p.vy=(p.y-y)/dt;
   p.face=angle(p,{x:input.aimX,y:input.aimY});
+  trapAtEdge(s,dt);
+  if(s.mode!=='playing')return;
   if(input.fire&&p.cool<=0&&p.reload<=0)shoot(s);
   s.refreshNav-=dt;
+  for(let i=s.map.solids.length-1;i>=0;i--){
+    const o=s.map.solids[i];
+    if(o.barrier&&o.until<=s.time){
+      s.map.solids.splice(i,1);refreshCells(s,o);
+      emit(s,'collapse',{x:o.x,y:o.y,color:o.color,r:49});
+    }
+  }
   if(s.refreshNav<=0){fillNav(s.map,p);s.refreshNav=.39;}
   s.spawner-=dt;
   const elapsed=s.time-s.since;
@@ -684,12 +779,19 @@ function update(s,input,dt) {
     s.supply+=drop(s,'gun',gunDrop(s,true),x,y,58)?59:3;
   }
   if(s.spawner<=0){
-    const cap=Math.min(s.stage===5?63:69,21+s.stage*7+s.wave*4);
+    const cap=s.final?18+s.difficulty*4:Math.min(s.stage===5?63:69,21+s.stage*7+s.wave*4);
     const large=s.enemies.some(e=>e.mini||e.boss);
     const group=s.final?2:surging?4+Math.floor(s.stage/3)-(large?1:0):2;
     if(s.enemies.length+s.births.length<(surging?cap:Math.min(14,cap))){
       const side=s.random()*TAU;
-      for(let i=0;i<group && s.enemies.length+s.births.length<cap;i++)spawn(s,'normal',side+(i%3===2?Math.PI:0));
+      const ambush=(s.stage>=1||s.wave>=3)&&s.time>=s.ambushAfter&&surging&&!s.final;
+      for(let i=0;i<group && s.enemies.length+s.births.length<cap;i++){
+        const flank=i%2?1:-1;
+        const bearing=s.time-p.lastMove<1?s.moveAngle:p.face;
+        if(ambush&&i<3)spawn(s,'normal',bearing+flank*(i===2?1.89:.72),flank);
+        else spawn(s,'normal',side+(i%3===2?Math.PI:0));
+      }
+      if(ambush)s.ambushAfter=s.time+19+s.random()*9;
     }
     s.spawner=(s.final?3.3:surging?2.5-s.stage*.105:3.7)/s.tune.tempo;
   }
