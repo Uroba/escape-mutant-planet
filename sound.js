@@ -118,7 +118,15 @@ function make(volume) {
       if(e.kind==='essence'||e.kind==='heart'||e.type==='warp')tone(t+.12,base*2,base*2.66,.31,.11,'sine');
     }else if(e.type==='arc')tone(t,715,94,.09,.039,'triangle');
     else if(e.type==='attack'){tone(t,e.heavy?103:157,35,.25,.11,'triangle');burst(t,.16,1060,220,.095);}
-    else if(e.type==='hurt')tone(t,115,31,.28,.28,'triangle');
+    else if(e.type==='hurt'){
+      const heavy=e.amount>=4;
+      tone(t,heavy?145:183,37,.25,heavy?.46:.36,'triangle');
+      burst(t,.088,2800,240,heavy?.44:.34,'lowpass',.001);
+      if(e.source==='monster'){
+        burst(t+.008,.11,1200,420,.25,'bandpass',.002);
+        tone(t+.042,280,112,.16,.18,'triangle');
+      }
+    }
     else if(e.type==='reload'){burst(t,.12,4500,880,.13,'bandpass');tone(t+.06,185,421,.06,.075,'triangle');}
     else if(e.type==='win'||e.type==='dead'){
       const notes=e.type==='win'?[165,247,329,493,659]:[171,129,85];

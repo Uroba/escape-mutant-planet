@@ -1,11 +1,19 @@
 (() => {
 'use strict';
 const P=globalThis.Planet, $=id=>document.getElementById(id), storage='mutant-planet.v1';
-const recordKey='mutant-planet.expedition.v2';
+const recordKey='mutant-planet.expedition.v3', oldRecordKey='mutant-planet.expedition.v2';
+const recordLimit=5;
 let stored={};
 try{stored=JSON.parse(localStorage.getItem(storage)||'{}')||{};}catch{}
-let records=[];
-try{const parsed=JSON.parse(localStorage.getItem(recordKey)||'[]');if(Array.isArray(parsed))records=parsed.slice(0,3);}catch{}
+const records=P.levels.map(()=>[]);
+try{
+  const current=localStorage.getItem(recordKey);
+  const parsed=JSON.parse(current??localStorage.getItem(oldRecordKey)??'[]');
+  for(let i=0;i<records.length;i++){
+    const entries=current===null?[parsed?.[i]]:parsed?.[i];
+    if(Array.isArray(entries))records[i]=entries.filter(r=>Number.isFinite(r?.time)).slice(0,recordLimit);
+  }
+}catch{}
 let difficulty=Number.isInteger(stored.difficulty)?P.clamp(stored.difficulty,0,2):1;
 const volume=$('volume'), quiet=$('quiet');
 volume.value=Number.isFinite(stored.volume)?P.clamp(stored.volume,0,100):55;
@@ -17,7 +25,7 @@ function save(){
 const sound=globalThis.PlanetSound.make(volume), art=globalThis.PlanetArt.make($('world'));
 const keys=new Set(), pointer={x:innerWidth*.62,y:innerHeight*.50,fire:false,end:0};
 const fmt=t=>{const n=Math.floor(t+1e-6);return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');};
-let mode='home', run=null, last=0, acc=0, ui=0, finishTimer=0, pausedAt=0;
+let mode='home', run=null, last=0, acc=0, ui=0, finishTimer=0, pausedAt=0, pendingRecord=null;
 const step=1/120, cache=new Map();
 function text(id,value){
   if(cache.get(id)===value)return;
@@ -25,11 +33,23 @@ function text(id,value){
 }
 function scores(){
   $('scores').replaceChildren(...P.levels.map(({name},i)=>{
-    const row=document.createElement('div'), a=document.createElement('span'), b=document.createElement('span');
-    const r=records[i];
-    a.textContent=name;b.textContent=Number.isFinite(r?.time)?fmt(r.time)+(r.win?' · спасение':' · выживание'):'—';
-    row.append(a,b);return row;
+    const group=document.createElement('section'), heading=document.createElement('h3');
+    heading.textContent=name;group.append(heading);
+    for(const record of records[i]){
+      const row=document.createElement('div'), player=document.createElement('span'), score=document.createElement('span');
+      player.textContent=record.name||'Без имени';
+      score.textContent=record.win?'Победа · '+fmt(record.time):
+        (record.sector?'Сектор '+record.sector+' · ':'')+(record.kills??0)+' целей';
+      row.append(player,score);group.append(row);
+    }
+    if(!records[i].length){
+      const empty=document.createElement('div');empty.textContent='—';group.append(empty);
+    }
+    return group;
   }));
+}
+function focusResults(){
+  (pendingRecord?$('player-name'):$('retry')).focus({preventScroll:true});
 }
 function screen(next){
   if(next==='paused')pausedAt=last;
@@ -40,6 +60,8 @@ function screen(next){
   $('hud').hidden=mode!=='playing';
   $('home').hidden=mode!=='home';
   $('modal').hidden=mode==='home';
+  $('record-form').hidden=!pendingRecord;
+  $('record-status').hidden=mode!=='dead'&&mode!=='win';
   $('overlay').classList.toggle('home-scene',mode==='home');
   $('overlay').classList.toggle('pause-scene',paused);
   $('resume').hidden=!paused;
@@ -52,30 +74,58 @@ function screen(next){
   }
   sound.tick(run,mode);
   if(mode==='home')scores();
-  if(mode==='dead')$('retry').focus({preventScroll:true});
+  if(mode==='dead')focusResults();
 }
 function start(){
   difficulty=+document.querySelector('input[name=difficulty]:checked').value;
   save();sound.unlock();
   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
-  run=P.create(seed,difficulty);finishTimer=0;
+  run=P.create(seed,difficulty);finishTimer=0;pendingRecord=null;
   screen('playing');paintHud();
 }
 function conclude(time){
-  const r=run.result,best=records[difficulty];
-  const record=!Number.isFinite(best?.time)||(r.win&&!best.win)||(r.win===best.win&&(r.win?r.time<best.time:r.time>best.time));
-  if(record){records[difficulty]={...r};save();}
+  const r=run.result;
+  pendingRecord={...r,difficulty};
+  $('record-form').reset();
+  text('record-status','');
   text('heading',r.win?'Вы спасены':'Сигнал потерян');
-  text('result',fmt(r.time)+' · Побеждено мутантов: '+r.kills+(record?' · Новый рекорд':''));
+  text('result','Сектор '+r.sector+' / '+P.STAGES+' · '+fmt(r.time)+' · Побеждено мутантов: '+r.kills);
   pointer.end=time;finishTimer=r.win?1.6:0;
   screen(run.mode);
+}
+$('record-form').onsubmit=event=>{
+  event.preventDefault();
+  if(!pendingRecord)return;
+  const {difficulty:level,...result}=pendingRecord;
+  const name=$('player-name').value.trim().slice(0,24)||'Без имени';
+  const record={...result,name}, table=records[level];
+  table.push(record);
+  table.sort((a,b)=>Number(Boolean(b.win))-Number(Boolean(a.win)) ||
+    (a.win ? a.time-b.time : (b.sector??0)-(a.sector??0)||(b.kills??0)-(a.kills??0)));
+  table.splice(recordLimit);
+  save();
+  pendingRecord=null;
+  $('record-form').hidden=true;
+  text('record-status',table.includes(record)?'Результат в таблице рекордов.':'Результат за пределами первой пятёрки.');
+  focusResults();
+};
+function mission(s){
+  if(s.final?.hp>0)return 'Уничтожьте Хозяина планеты';
+  if(s.finalSummon){
+    const left=Math.max(0,s.finalSummon.kills-s.swarmKills);
+    return left?'Призыв Хозяина · ещё целей: '+left:'Приближается Хозяин';
+  }
+  if(s.essence>=P.ESSENCE)return 'Проход открыт';
+  if(s.alphaSpawned>s.essence)return 'Эссенции '+s.essence+' / '+P.ESSENCE+' · найдите альфу или её трофей';
+  const target=P.alphaKills(s.stage,s.alphaSpawned);
+  return 'Вызов альфы · '+Math.min(s.swarmKills,target)+' / '+target;
 }
 function paintHud(){
   const s=run,p=s.p,g=P.guns[p.gun];
   text('time',fmt(s.time));
   text('day','СЕКТОР '+(s.stage+1)+' / '+P.STAGES+' · ВОЛНА '+s.wave);
   text('zone',s.map.zone.name+' · '+(P.darkness(s.time)>.55?'ночь':'день'));
-  text('mission',s.final?.hp>0?'Уничтожьте Хозяина':s.essence>=P.ESSENCE?(s.stage===P.STAGES-1?'Приближается Хозяин':'Проход открыт'):'Эссенции '+s.essence+' / '+P.ESSENCE);
+  text('mission',mission(s));
   const health=p.hp+'/'+p.max+'/'+p.extra;
   if(cache.get('hearts')!==health){
     cache.set('hearts',health);
@@ -185,7 +235,7 @@ function frame(ms){
     else if(ui<=0){paintHud();ui=.072;}
   } else if(mode==='win'&&finishTimer>0){
     finishTimer-=dt;
-    if(finishTimer<=0){$('overlay').hidden=false;$('retry').focus({preventScroll:true});}
+    if(finishTimer<=0){$('overlay').hidden=false;focusResults();}
   }
   if(mode!=='home'&&!document.hidden)art.render(run,mode==='paused'?pausedAt:time,mode==='paused'?0:dt,pointer,mode,quiet.checked);
   sound.tick(run,mode,dt);

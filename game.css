@@ -248,7 +248,21 @@ summary span {
 }
 details[open] summary span { transform: rotate(225deg); }
 summary:hover { color: var(--amber); }
-#scores div { display: flex; justify-content: space-between; gap: 12px; margin: 8px 0; color: var(--muted); font-size: .9rem; }
+#scores { max-height: 220px; overflow: auto; padding-right: 5px; }
+#scores section { padding: 3px 4px 7px; }
+#scores h3 { color: var(--amber); font-size: .82rem; margin: 5px 0; }
+#scores div { display: flex; justify-content: space-between; gap: 12px; margin: 5px 0; color: var(--muted); font-size: .9rem; }
+#scores div span:first-child { min-width: 0; overflow-wrap: anywhere; }
+#scores div span:last-child { flex-shrink: 0; }
+#record-form { margin: 0 0 16px; color: #eaded0; }
+#record-form label { display: block; margin-bottom: 7px; font-size: .90rem; }
+.record-entry { display: flex; gap: 8px; }
+.record-entry input, .record-entry button { border: 0; border-radius: 12px; min-height: 44px; padding: 9px 13px; }
+.record-entry input { flex: 1; min-width: 0; background: #253345; color: #fff3dc; }
+.record-entry button { background: #f3ba9d; color: #302338; font-weight: 750; }
+.record-entry button:hover { background: #ffe0b5; }
+#record-status { margin: 0 0 14px; color: #ffe0b5; font-size: .90rem; }
+#record-status:empty { display: none; }
 .settings, .controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; color: var(--muted); font-size: .87rem; margin-top: 13px; }
 #overlay .settings input { accent-color: var(--amber); }
 #volume { width: 80px; }

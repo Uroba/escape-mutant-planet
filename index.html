@@ -6,17 +6,17 @@
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Корабль разбит. Соберите эссенции альф, пройдите шесть секторов и доберитесь до эвакуации.">
-<meta name="game-version" content="2.5.1">
+<meta name="game-version" content="2.6.0">
 <meta name="theme-color" content="#101820">
 <meta property="og:title" content="Побег с планеты мутантов">
 <meta property="og:description" content="Одиночный шутер на выживание. Шесть секторов до эвакуации.">
 <title>Побег с планеты мутантов</title>
-<link rel="icon" href="icon.svg?v=2.5.1" type="image/svg+xml">
-<link rel="stylesheet" href="game.css?v=2.5.1">
-<script defer src="core.js?v=2.5.1"></script>
-<script defer src="art.js?v=2.5.1"></script>
-<script defer src="sound.js?v=2.5.1"></script>
-<script defer src="game.js?v=2.5.1"></script>
+<link rel="icon" href="icon.svg?v=2.6.0" type="image/svg+xml">
+<link rel="stylesheet" href="game.css?v=2.6.0">
+<script defer src="core.js?v=2.6.0"></script>
+<script defer src="art.js?v=2.6.0"></script>
+<script defer src="sound.js?v=2.6.0"></script>
+<script defer src="game.js?v=2.6.0"></script>
 </head>
 <body>
 <button id="fullscreen" type="button" class="screen-toggle" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="fullscreen-label">На весь экран</span></button>
@@ -34,10 +34,10 @@
   <section class="panel">
     <div id="home">
       <header class="cover-heading">
-        <img class="game-emblem" src="icon.svg?v=2.5.1" width="70" height="70" alt="">
+        <img class="game-emblem" src="icon.svg?v=2.6.0" width="70" height="70" alt="">
         <h1>Побег с планеты <span>мутантов</span></h1>
       </header>
-      <p class="intro">Собирайте эссенции альф, открывайте проходы и доберитесь до Хозяина планеты.</p>
+      <p class="intro">Уничтожайте мутантов, чтобы выманить альф. Соберите их эссенции и победите Хозяина планеты.</p>
       <fieldset><legend>Сложность</legend>
         <div class="choices"><label><input type="radio" name="difficulty" value="0"><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Лёгкая</span></label><label><input type="radio" name="difficulty" value="1" checked><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Средняя</span></label><label><input type="radio" name="difficulty" value="2"><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Сложная</span></label></div>
       </fieldset>
@@ -46,12 +46,20 @@
     </div>
     <div id="modal" hidden>
       <h2 id="heading"></h2><p id="result"></p>
+      <form id="record-form" hidden>
+        <label for="player-name">Имя для таблицы рекордов</label>
+        <div class="record-entry">
+          <input id="player-name" type="text" maxlength="24" autocomplete="off" placeholder="Без имени">
+          <button type="submit">Сохранить</button>
+        </div>
+      </form>
+      <p id="record-status" role="status" hidden></p>
       <button id="resume" type="button" class="primary" hidden><span class="signal" aria-hidden="true"><i></i></span><span>Продолжить</span><i class="cuts" aria-hidden="true"></i></button>
       <button id="retry" class="primary"><span class="signal" aria-hidden="true"><i></i></span><span>Новый забег</span><i class="cuts" aria-hidden="true"></i></button>
       <button id="back" class="secondary">Главное меню</button>
     </div>
     <div class="settings"><label for="volume">Громкость</label><input id="volume" type="range" min="0" max="100" value="55"><label class="quiet"><input id="quiet" type="checkbox"> Мягкие эффекты</label></div>
-    <div class="controls"><span><kbd>WASD</kbd> Движение</span><span><kbd>ЛКМ</kbd> Огонь</span><span><kbd>Esc</kbd> Пауза</span><small id="game-version">Версия 2.5.1</small></div>
+    <div class="controls"><span><kbd>WASD</kbd> Движение</span><span><kbd>ЛКМ</kbd> Огонь</span><span><kbd>Esc</kbd> Пауза</span><small id="game-version">Версия 2.6.0</small></div>
     <noscript>Для запуска игры включите JavaScript.</noscript>
   </section>
 </main>

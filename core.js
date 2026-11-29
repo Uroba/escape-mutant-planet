@@ -2,6 +2,8 @@
 'use strict';
 const TAU = Math.PI * 2, W = 3712, H = 2688, CELL = 64, COLS = W / CELL, ROWS = H / CELL;
 const DAY_LENGTH = 210, ESSENCE = 2, STAGES = 6;
+const alphaKills = (stage,index) => index===0 ? 22+stage*4 : 52+stage*9;
+const FINAL_KILLS = 28, FINAL_WAIT = 12;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
@@ -87,7 +89,7 @@ function mapFor(seed, index) {
     const o = {x:100+random()*(W-200), y:100+random()*(H-200), r:22+random()*29, v:random(), structure:random()<.29};
     if (!inside(shape,o.x,o.y,o.r+36) || dist(o,start)<200 || exits.some(e=>dist(e,o)<125) || solids.some(s=>dist(s,o)<s.r+o.r+108)) continue;
     if(o.structure){
-      o.hp=o.max=350+o.r*4+index*18;
+      o.hp=o.max=145+o.r*3+index*18;
       o.reactive=o.v>.73;
     }
     solids.push(o);
@@ -173,7 +175,8 @@ function enter(s,index) {
   s.enemies=[];s.shots=[];s.bolts=[];s.items=[];s.hazards=[];s.births=[];s.fields=[];
   s.spawner=index?3.0:.8;s.refreshNav=0;s.exitNotice=false;
   s.supply=s.time+(index?45:31);
-  s.wave=1;s.essence=0;s.alphaSpawned=0;s.mini=s.time+42;
+  s.wave=1;s.essence=0;s.alphaSpawned=0;s.swarmKills=0;s.mini=s.time+18;
+  s.finalSummon=null;
   s.kitAfter=s.time+38;s.heartAfter=Math.max(s.heartAfter||0,s.time+30);
   s.lootAfter=s.time;s.lastGunDrop=null;s.untouched=0;
   if(!index){
@@ -254,7 +257,7 @@ function shoot(s) {
     p.reloadMax=p.reload;
   }
 }
-function damage(s,amount) {
+function damage(s,amount,source='monster') {
   const p=s.p;
   if(p.hurt>0)return;
   if(p.buffs[4]>0 || p.buffs[7]>0){
@@ -273,12 +276,12 @@ function damage(s,amount) {
     move(s.map,e,(e.x-p.x)/d*32,(e.y-p.y)/d*32);
     e.stun=Math.max(e.stun,.41);
   }
-  emit(s,'hurt',{x:p.x,y:p.y});
+  emit(s,'hurt',{x:p.x,y:p.y,source,amount:incoming});
   if(!p.hp) finish(s,false);
 }
 function finish(s,win) {
   if(s.mode!=='playing')return;
-  s.mode=win?'win':'dead'; s.result={win,time:s.time,kills:s.kills};
+  s.mode=win?'win':'dead'; s.result={win,time:s.time,kills:s.kills,sector:s.stage+1};
   emit(s,win?'win':'dead',{x:s.p.x,y:s.p.y});
 }
 function hit(s,e,amount,b) {
@@ -297,6 +300,7 @@ function hit(s,e,amount,b) {
     say(s,'Эссенция на земле · подберите её',4);
     return;
   }
+  s.swarmKills++;
   if(e.mutation===6&&s.hazards.length<24){
     s.hazards.push({x:e.x,y:e.y,r:62,wind:.76,life:.40,damage:3});
   }
@@ -341,7 +345,7 @@ function damageStructure(s,o,amount){
     const d=dist(o,e);
     if(d<radius+e.r)hit(s,e,250*(1-.58*clamp(d/radius,0,1)),blast);
   }
-  if(dist(o,s.p)<radius+s.p.r)damage(s,Math.max(2,5*(1-dist(o,s.p)/radius)));
+  if(dist(o,s.p)<radius+s.p.r)damage(s,Math.max(2,5*(1-dist(o,s.p)/radius)),'collapse');
   for(const other of [...m.solids]){
     if(other.structure&&other.hp>0&&dist(o,other)<radius+other.r)damageStructure(s,other,115);
   }
@@ -668,12 +672,16 @@ function update(s,input,dt) {
     }
     s.spawner=(s.final?3.3:surging?2.5-s.stage*.105:3.7)/s.tune.tempo;
   }
-  if(!gate&&s.alphaSpawned<ESSENCE&&s.time>=s.mini&&
+  if(!gate&&s.alphaSpawned<ESSENCE&&s.swarmKills>=alphaKills(s.stage,s.alphaSpawned)&&s.time>=s.mini&&
     !s.enemies.some(e=>e.mini)&&!s.births.some(b=>b.kind==='mini')&&spawn(s,'mini')){
-    s.alphaSpawned++;s.mini=s.time+64;say(s,'Альфа вошла в сектор · следуйте за её сигналом',4);
+    s.alphaSpawned++;s.mini=s.time+18;say(s,'Альфа вошла в сектор · следуйте за её сигналом',4);
   }
-  if(gate&&s.stage===STAGES-1&&!s.final&&!s.births.some(b=>b.kind==='boss')&&spawn(s,'boss')){
-    say(s,'Хозяин планеты · последняя цель',6);
+  if(gate&&s.stage===STAGES-1&&!s.final){
+    s.finalSummon??={kills:s.swarmKills+FINAL_KILLS,time:s.time+FINAL_WAIT};
+    if(s.swarmKills>=s.finalSummon.kills&&s.time>=s.finalSummon.time&&
+      !s.births.some(b=>b.kind==='boss')&&spawn(s,'boss')){
+      say(s,'Хозяин планеты · последняя цель',6);
+    }
   }
   for(const b of s.births){b.time-=dt;if(b.time<=0)instantiate(s,b);}
   s.births=s.births.filter(b=>b.time>0);
@@ -691,7 +699,7 @@ function update(s,input,dt) {
   }
   if(s.finalDead)finish(s,true);
 }
-const api={W,H,CELL,COLS,ROWS,TAU,DAY_LENGTH,ESSENCE,STAGES,clamp,dist,angle,rng,guns,species,zones,levels,buffs,mutations,inside,edgePoint,
+const api={W,H,CELL,COLS,ROWS,TAU,DAY_LENGTH,ESSENCE,STAGES,FINAL_KILLS,FINAL_WAIT,alphaKills,clamp,dist,angle,rng,guns,species,zones,levels,buffs,mutations,inside,edgePoint,
   mapFor,fillNav,node,cell,clear,segment,darkness,create,update,enter,drop,damage,spawn};
 if(typeof module!=='undefined')module.exports=api;
 else globalThis.Planet=api;
