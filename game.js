@@ -127,6 +127,7 @@ function mission(s){
   if(s.essence>=P.ESSENCE)return 'Проход открыт';
   if(s.alphaSpawned>s.essence)return 'Эссенции '+s.essence+' / '+P.ESSENCE+' · найдите альфу или её трофей';
   const target=P.alphaKills(s.stage,s.alphaSpawned);
+  if(s.swarmKills>=target&&s.time<s.mini)return 'Сигнал альфы через '+Math.ceil(s.mini-s.time)+' с';
   return 'Вызов альфы · '+Math.min(s.swarmKills,target)+' / '+target;
 }
 function paintHud(){

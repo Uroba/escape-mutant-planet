@@ -2,7 +2,8 @@
 'use strict';
 const TAU = Math.PI * 2, W = 3712, H = 2688, CELL = 64, COLS = W / CELL, ROWS = H / CELL;
 const DAY_LENGTH = 210, ESSENCE = 2, STAGES = 6;
-const alphaKills = (stage,index) => index===0 ? 22+stage*4 : 52+stage*9;
+const alphaKills = (stage,index) => index===0 ? 34+stage*5 : 81+stage*11;
+const FIRST_ALPHA_WAIT=33, ALPHA_INTERVAL=31;
 const FINAL_KILLS = 28, FINAL_WAIT = 12;
 const BOSS_RADIUS = 52;
 const bossPhases = [
@@ -64,8 +65,8 @@ const zones = [
 ];
 const levels = [
   {name:'Лёгкая', pace:1, tempo:.79, pursuit:1, reinforcements:0, supportCap:18, supportTempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
-  {name:'Средняя', pace:1.12, tempo:1.075, pursuit:1.075, reinforcements:4, supportCap:17, supportTempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
-  {name:'Сложная', pace:1.24, tempo:1.27, pursuit:1.12, reinforcements:7, supportCap:20, supportTempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
+  {name:'Средняя', pace:1.12, tempo:1.075, pursuit:1.075, reinforcements:4, supportCap:22, supportTempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
+  {name:'Сложная', pace:1.24, tempo:1.27, pursuit:1.12, reinforcements:7, supportCap:24, supportTempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
 ];
 const buffs = [
   ['»','Спринт','#86e5f7',14], ['✦','Перегрузка','#ffc983',13], ['≋','Ускоритель огня','#ff9e81',13],
@@ -197,7 +198,7 @@ function enter(s,index) {
   s.edgeRandom=rng(s.seed^Math.imul(index+1,0x4a81bf53));s.ambushAfter=s.time+22;
   s.enemies=[];s.shots=[];s.bolts=[];s.items=[];s.hazards=[];s.births=[];s.fields=[];
   s.spawner=index?3.0:.8;s.refreshNav=0;s.exitNotice=false;
-  s.wave=1;s.essence=0;s.alphaSpawned=0;s.swarmKills=0;s.mini=s.time+18;
+  s.wave=1;s.essence=0;s.alphaSpawned=0;s.swarmKills=0;s.mini=s.time+FIRST_ALPHA_WAIT;
   s.finalSummon=null;
   s.kitAfter=s.time+38;s.heartAfter=Math.max(s.heartAfter||0,s.time+30);
   s.lootAfter=s.time;s.lastGunDrop=null;s.untouched=0;
@@ -501,7 +502,8 @@ function spawn(s,kind='normal',side=null,tactics=null) {
   const type=kind==='boss'?7:kind==='mini'?[[1,3],[2,4],[3,6],[5,7],[4,8],[7,9]][s.stage][s.alphaSpawned]:pool[Math.floor(s.random()*pool.length)];
   for(let i=0;i<43;i++) {
     const a=i<16&&side!==null?side+(s.random()-.5)*(tactics?.5:1.35):s.random()*TAU;
-    const r=tactics?270+s.random()*180:(kind==='normal'?310:244)+s.random()*(kind==='normal'?445:385);
+    const r=tactics?270+s.random()*180:kind==='mini'?250+s.random()*190:
+      (kind==='normal'?310:244)+s.random()*(kind==='normal'?445:385);
     const x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;
     if(!clear(s.map,x,y,kind==='boss'?BOSS_RADIUS:41)||kind!=='normal'&&i<25&&blocked(s.map,p,{x,y},4)||s.births.some(b=>dist(b,{x,y})<54)||
       s.enemies.some(e=>dist(e,{x,y})<e.r+30))continue;
@@ -770,16 +772,19 @@ function update(s,input,dt) {
   s.spawner-=dt;
   const elapsed=s.time-s.since;
   s.wave=waveFor(elapsed);
-  const surging=elapsed%27<19, gate=s.essence>=ESSENCE;
+  const surging=elapsed%27<22, gate=s.essence>=ESSENCE;
   if(s.spawner<=0){
     const extra=s.tune.reinforcements;
-    const cap=s.final?s.tune.supportCap:Math.min((s.stage===5?63:69)+extra,21+s.stage*7+s.wave*4+extra);
     const large=s.enemies.some(e=>e.mini||e.boss);
-    const group=s.final?2:surging?4+Math.floor(s.stage/3)-(large?1:0)+Number(s.difficulty===2&&s.wave%2===1):2;
-    if(s.enemies.length+s.births.length<(surging?cap:Math.min(14+extra,cap))){
+    const waveCap=Math.min((s.stage===5?66:73)+extra,27+s.stage*7+s.wave*4+extra);
+    const cap=s.final?s.tune.supportCap:large?Math.min(waveCap,24+s.stage*5+extra):waveCap;
+    const waveBonus=s.difficulty===2?Number(s.wave%2===1):1;
+    const group=s.final?2:surging?4+Math.floor(s.stage/3)-(large?1:0)+waveBonus:3;
+    const limit=surging?cap:Math.min(20+extra,cap);
+    if(s.enemies.length+s.births.length<limit){
       const side=s.random()*TAU;
       const ambush=(s.stage>=1||s.wave>=3)&&s.time>=s.ambushAfter&&surging&&!s.final;
-      for(let i=0;i<group && s.enemies.length+s.births.length<cap;i++){
+      for(let i=0;i<group && s.enemies.length+s.births.length<limit;i++){
         const flank=i%2?1:-1;
         const bearing=s.time-p.lastMove<1?s.moveAngle:p.face;
         if(ambush&&i<3)spawn(s,'normal',bearing+flank*(i===2?1.89:.72),flank);
@@ -788,11 +793,11 @@ function update(s,input,dt) {
       if(ambush)s.ambushAfter=s.time+19+s.random()*9;
     }
     const tempo=s.final?s.tune.supportTempo:s.tune.tempo;
-    s.spawner=(s.final?3.3:surging?2.5-s.stage*.105:3.7)/tempo;
+    s.spawner=(s.final?3.1:surging?2.28-s.stage*.096:3.3)/tempo;
   }
   if(!gate&&s.alphaSpawned<ESSENCE&&s.swarmKills>=alphaKills(s.stage,s.alphaSpawned)&&s.time>=s.mini&&
     !s.enemies.some(e=>e.mini)&&!s.births.some(b=>b.kind==='mini')&&spawn(s,'mini')){
-    s.alphaSpawned++;s.mini=s.time+18;say(s,'Альфа вошла в сектор · следуйте за её сигналом',4);
+    s.alphaSpawned++;s.mini=s.time+ALPHA_INTERVAL;say(s,'Альфа вошла в сектор · следуйте за её сигналом',4);
   }
   if(gate&&s.stage===STAGES-1&&!s.final){
     s.finalSummon??={kills:s.swarmKills+FINAL_KILLS,time:s.time+FINAL_WAIT};
