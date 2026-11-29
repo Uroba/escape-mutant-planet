@@ -125,6 +125,10 @@ function mission(s){
     return left?'Призыв Хозяина · ещё целей: '+left:'Приближается Хозяин';
   }
   if(s.essence>=P.ESSENCE)return 'Проход открыт';
+  const trophy=s.items.find(item=>item.kind==='essence'&&Number.isFinite(item.life));
+  if(trophy)return 'Эссенции '+s.essence+' / '+P.ESSENCE+' · трофей '+Math.ceil(trophy.life)+' с';
+  const returning=s.alphaRetries[0];
+  if(returning)return 'Альфа вернётся · '+Math.max(0,Math.ceil(returning.ready-s.time))+' с';
   if(s.alphaSpawned>s.essence)return 'Эссенции '+s.essence+' / '+P.ESSENCE+' · найдите альфу или её трофей';
   const target=P.alphaKills(s.stage,s.alphaSpawned);
   if(s.swarmKills>=target&&s.time<s.mini)return 'Сигнал альфы через '+Math.ceil(s.mini-s.time)+' с';

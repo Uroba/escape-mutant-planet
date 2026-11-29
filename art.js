@@ -847,7 +847,8 @@ function lootLabels(c,items,scale,minX,maxX,avoid){
     const [name,color,offset]=i.kind==='buff'?[P.buffs[i.id][1],P.buffs[i.id][2],35]:
       i.kind==='gun'?[P.guns[i.id][0],P.guns[i.id][9],55]:
       i.kind==='kit'?['Аптечка','#ffd0ca',40]:
-      i.kind==='heart'?['Золотое сердце','#ffdf95',40]:['Эссенция альфы','#ffdf95',35];
+      i.kind==='heart'?['Золотое сердце','#ffdf95',40]:
+      [Number.isFinite(i.life)?'Эссенция · '+Math.ceil(i.life)+' с':'Эссенция альфы',i.life<7?'#ffb197':'#ffdf95',35];
     const compact=avoid!==null;
     const h=(compact?15:17)*scale, w=c.measureText(name).width+(compact?10:14)*scale;
     const x=clamp(i.x-w/2,minX,maxX-w);

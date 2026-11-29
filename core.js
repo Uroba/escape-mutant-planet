@@ -4,6 +4,7 @@ const TAU = Math.PI * 2, W = 3712, H = 2688, CELL = 64, COLS = W / CELL, ROWS = 
 const DAY_LENGTH = 210, ESSENCE = 2, STAGES = 6;
 const alphaKills = (stage,index) => index===0 ? 34+stage*5 : 81+stage*11;
 const FIRST_ALPHA_WAIT=33, ALPHA_INTERVAL=31;
+const ESSENCE_LIFE=24, ALPHA_RETRY_WAIT=9;
 const WAVE_TIME=20;
 const FINAL_KILLS = 28, FINAL_WAIT = 12;
 const BOSS_RADIUS = 52;
@@ -200,6 +201,7 @@ function enter(s,index) {
   s.enemies=[];s.shots=[];s.bolts=[];s.items=[];s.hazards=[];s.births=[];s.fields=[];s.portals=[];
   s.spawner=index?3.0:.8;s.refreshNav=0;s.exitNotice=false;
   s.wave=1;s.essence=0;s.alphaSpawned=0;s.swarmKills=0;s.mini=s.time+FIRST_ALPHA_WAIT;
+  s.alphaRetries=[];
   s.finalSummon=null;
   s.kitAfter=s.time+38;s.heartAfter=Math.max(s.heartAfter||0,s.time+30);
   s.lootAfter=s.time;s.lastGunDrop=null;s.untouched=0;
@@ -239,7 +241,13 @@ function pickup(s,dt) {
   const p=s.p;
   for (const i of s.items) {
     i.life-=dt;
-    if(i.life<=0)continue;
+    if(i.life<=0){
+      if(i.kind==='essence'){
+        s.alphaRetries.push({index:i.id,ready:s.time+ALPHA_RETRY_WAIT});
+        say(s,'Эссенция рассеялась · альфа вернётся',3.5);
+      }
+      continue;
+    }
     const d=dist(i,p), pull=i.kind==='essence'?77:p.buffs[5]>0&&i.kind==='buff'?225:i.kind==='buff'?50:0;
     if(d<pull && d>24 && !blocked(s.map,i,p,3))move(s.map,i,(p.x-i.x)/d*240*dt,(p.y-i.y)/d*240*dt,7);
     if(dist(i,p)>(i.kind==='gun'?25:31) || i.kind==='kit'&&p.hp===p.max ||
@@ -315,10 +323,15 @@ function hit(s,e,amount,b) {
   emit(s,'kill',{x:e.x,y:e.y,color:e.color,heavy:!!(e.boss||e.mini),typeId:e.type});
   if(e.boss){s.finalDead=true;return;}
   if(e.mini){
-    if(!drop(s,'essence',0,e.x,e.y,Infinity))drop(s,'essence',0,s.p.x,s.p.y,Infinity);
-    drop(s,'buff',4,e.x+40,e.y);
-    drop(s,'gun',gunDrop(s,true),e.x-48,e.y);
-    say(s,'Эссенция на земле · подберите её',4);
+    const index=e.alphaIndex??0;
+    if(!drop(s,'essence',index,e.x,e.y,ESSENCE_LIFE)&&!drop(s,'essence',index,s.p.x,s.p.y,ESSENCE_LIFE)){
+      s.items.push({kind:'essence',id:index,x:s.p.x,y:s.p.y,life:ESSENCE_LIFE});
+    }
+    if(!e.retry){
+      drop(s,'buff',4,e.x+40,e.y);
+      drop(s,'gun',gunDrop(s,true),e.x-48,e.y);
+    }
+    say(s,'Эссенция рассеется через '+ESSENCE_LIFE+' с',4);
     return;
   }
   s.swarmKills++;
@@ -485,7 +498,7 @@ function bullets(s,dt) {
   s.enemies=s.enemies.filter(e=>e.hp>0);
 }
 function instantiate(s,b) {
-  const {kind,type,x,y,tactics,remote}=b, data=species[type];
+  const {kind,type,x,y,tactics,remote,alphaIndex,retry}=b, data=species[type];
   const boss=kind==='boss', mini=kind==='mini';
   const power=1+s.stage*.12+Math.min(.30,(s.time-s.since)/630);
   const hp=(boss?5250:mini?350+data[3]*2.1:data[3])*s.tune.hp*(boss?1:power);
@@ -496,17 +509,19 @@ function instantiate(s,b) {
     stun:0,chill:0,age:0,evolve:boss?Infinity:Math.max(6,(13+s.random()*16-s.stage*.85)/s.tune.evo),
     flank:s.random()<.5?-1:1,ambush:false,tactics,remote};
   if(mini){
-    e.supportStyle=(s.stage+b.alphaIndex)%3;
+    e.supportStyle=(s.stage+alphaIndex)%3;
+    e.alphaIndex=alphaIndex;e.retry=retry;
     e.supportAfter=s.time+7.5;
     e.regenAfter=s.time;
   }
   if(boss)s.final=e;
   s.enemies.push(e);
 }
-function spawn(s,kind='normal',side=null,tactics=null,view=null) {
+function spawn(s,kind='normal',side=null,tactics=null,view=null,retry=null) {
   const p=s.p;
   const pool=species.map((d,i)=>i).filter(i=>i<=1+s.stage*2+Math.floor((s.time-s.since)/43));
-  const type=kind==='boss'?7:kind==='mini'?[[1,3],[2,4],[3,6],[5,7],[4,8],[7,9]][s.stage][s.alphaSpawned]:pool[Math.floor(s.random()*pool.length)];
+  const alphaIndex=retry?.index??s.alphaSpawned;
+  const type=kind==='boss'?7:kind==='mini'?[[1,3],[2,4],[3,6],[5,7],[4,8],[7,9]][s.stage][alphaIndex]:pool[Math.floor(s.random()*pool.length)];
   for(let i=0;i<43;i++) {
     const a=i<16&&side!==null?side+(s.random()-.5)*(tactics?.5:1.35):s.random()*TAU;
     const r=view?520+s.random()*910:tactics?270+s.random()*180:kind==='mini'?250+s.random()*190:
@@ -515,7 +530,7 @@ function spawn(s,kind='normal',side=null,tactics=null,view=null) {
     if(view&&Math.abs(x-view.x)<view.halfWidth+65&&Math.abs(y-view.y)<view.halfHeight+65)continue;
     if(!clear(s.map,x,y,kind==='boss'?BOSS_RADIUS:41)||kind!=='normal'&&i<25&&blocked(s.map,p,{x,y},4)||s.births.some(b=>dist(b,{x,y})<54)||
       s.enemies.some(e=>dist(e,{x,y})<e.r+30))continue;
-    s.births.push({x,y,type,kind,tactics,remote:!!view,alphaIndex:s.alphaSpawned,
+    s.births.push({x,y,type,kind,tactics,remote:!!view,alphaIndex,retry:!!retry,
       time:kind==='boss'?1.85:kind==='mini'?1.25:tactics?1.38:.89});
     return true;
   }
@@ -854,9 +869,14 @@ function update(s,input,dt) {
     const waveInterval=s.difficulty===2?2.14:2.03;
     s.spawner=(s.final?3.1:surging?waveInterval-s.stage*.075:2.85)/tempo;
   }
-  if(!gate&&s.alphaSpawned<ESSENCE&&s.swarmKills>=alphaKills(s.stage,s.alphaSpawned)&&s.time>=s.mini&&
-    !s.enemies.some(e=>e.mini)&&!s.births.some(b=>b.kind==='mini')&&spawn(s,'mini')){
-    s.alphaSpawned++;s.mini=s.time+ALPHA_INTERVAL;say(s,'Альфа вошла в сектор · следуйте за её сигналом',4);
+  if(!gate&&!s.enemies.some(e=>e.mini)&&!s.births.some(b=>b.kind==='mini')){
+    const retry=s.alphaRetries[0];
+    if(retry&&s.time>=retry.ready&&spawn(s,'mini',null,null,null,retry)){
+      s.alphaRetries.shift();say(s,'Альфа вернулась · эссенцию можно забрать',4);
+    }else if(!retry&&s.alphaSpawned<ESSENCE&&s.swarmKills>=alphaKills(s.stage,s.alphaSpawned)&&
+      s.time>=s.mini&&spawn(s,'mini')){
+      s.alphaSpawned++;s.mini=s.time+ALPHA_INTERVAL;say(s,'Альфа вошла в сектор · следуйте за её сигналом',4);
+    }
   }
   if(gate&&s.stage===STAGES-1&&!s.final){
     s.finalSummon??={kills:s.swarmKills+FINAL_KILLS,time:s.time+FINAL_WAIT};
@@ -881,7 +901,7 @@ function update(s,input,dt) {
   }
   if(s.finalDead)finish(s,true);
 }
-const api={W,H,CELL,COLS,ROWS,TAU,DAY_LENGTH,ESSENCE,STAGES,FINAL_KILLS,FINAL_WAIT,alphaKills,clamp,dist,angle,rng,guns,species,zones,levels,buffs,mutations,inside,edgePoint,
+const api={W,H,CELL,COLS,ROWS,TAU,DAY_LENGTH,ESSENCE,ESSENCE_LIFE,STAGES,FINAL_KILLS,FINAL_WAIT,alphaKills,clamp,dist,angle,rng,guns,species,zones,levels,buffs,mutations,inside,edgePoint,
   mapFor,fillNav,node,cell,clear,segment,darkness,create,update,enter,drop,damage,spawn,bossPhases};
 if(typeof module!=='undefined')module.exports=api;
 else globalThis.Planet=api;
