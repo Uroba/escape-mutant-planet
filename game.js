@@ -22,7 +22,9 @@ document.querySelector('input[name=difficulty][value="'+difficulty+'"]').checked
 function save(){
   try{localStorage.setItem(storage,JSON.stringify({difficulty,volume:+volume.value,quiet:quiet.checked}));localStorage.setItem(recordKey,JSON.stringify(records));}catch{}
 }
-const touch=matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints>0&&matchMedia('(hover: none)').matches;
+const touchPlatform=/Android|iPad/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+const touch=matchMedia('(pointer: coarse)').matches ||
+  navigator.maxTouchPoints>0&&(touchPlatform||matchMedia('(hover: none)').matches);
 document.body.classList.toggle('touch',touch);
 const sound=globalThis.PlanetSound.make(volume), art=globalThis.PlanetArt.make($('world'));
 const keys=new Set(), pointer={x:innerWidth*.62,y:innerHeight*.50,fire:false,end:0};
@@ -209,6 +211,7 @@ for(const stick of sticks){
   element.addEventListener('pointerdown',e=>{
     if(e.pointerType==='mouse'||mode!=='playing'||stick.id!==null)return;
     stick.id=e.pointerId;
+    pointer.mouseAim=false;
     element.setPointerCapture(e.pointerId);
     element.classList.add('held');
     tiltStick(stick,e.clientX,e.clientY);
@@ -221,7 +224,11 @@ for(const stick of sticks){
     element.addEventListener(type,e=>{if(stick.id===e.pointerId)resetStick(stick);});
   }
 }
-addEventListener('pointermove',e=>{if(e.pointerType!=='touch'){pointer.x=e.clientX;pointer.y=e.clientY;}});
+addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch')return;
+  pointer.x=e.clientX;pointer.y=e.clientY;
+  if(!sticks.some(stick=>stick.id!==null))pointer.mouseAim=true;
+});
 $('world').addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'||e.button!==0||mode!=='playing')return;
   pointer.x=e.clientX;pointer.y=e.clientY;pointer.fire=true;sound.unlock();e.preventDefault();
@@ -280,7 +287,7 @@ function frame(ms){
     const aiming=aimStick.id!==null;
     pointer.touchFiring=aiming;
     if(aiming&&Math.hypot(aimStick.x,aimStick.y)>.14)Object.assign(touchAim,{x:aimStick.x,y:aimStick.y});
-    const aim=touch&&!pointer.fire?art.aimDirection(run.p,touchAim):art.aim(pointer.x,pointer.y);
+    const aim=touch&&(aiming||!pointer.mouseAim&&!pointer.fire)?art.aimDirection(run.p,touchAim):art.aim(pointer.x,pointer.y);
     const moving=moveStick.id!==null&&Math.hypot(moveStick.x,moveStick.y)>.12;
     const input={aimX:aim.x,aimY:aim.y,fire:pointer.fire||aiming,
       x:moving?moveStick.x:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft'),

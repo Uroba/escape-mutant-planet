@@ -827,7 +827,7 @@ function make(canvas) {
     width=canvas.clientWidth;height=canvas.clientHeight;dpr=Math.min(devicePixelRatio||1,2);
     canvas.width=width*dpr;canvas.height=height*dpr;
     const touch=document.body.classList.contains('touch');
-    zoom=clamp(Math.min(width/1060,height/665),touch?.54:.72,1.44);
+    zoom=clamp(Math.min(width/1060,height/665),touch?.54:.72,touch?1.06:1.44);
   }
   resize();addEventListener('resize',resize);
   function event(e,quiet){
@@ -1006,7 +1006,7 @@ function make(canvas) {
     }
     c.globalAlpha=1;
     const edge=width/(2*zoom)-9;
-    const compact=pointer.touch&&width>height;
+    const compact=pointer.touch&&(width>height||width>=600);
     const labelScale=compact?.92:pointer.touch?1.05:.88;
     lootLabels(c,loot,clamp(labelScale/zoom,1,2),camera.x-edge,camera.x+edge,
       compact?s.enemies.filter(e=>e.mini||e.boss):null);
@@ -1027,7 +1027,7 @@ function make(canvas) {
       width*.51,height*.49,Math.max(width,height)*.71);
     shade.addColorStop(0,'#0e213200');shade.addColorStop(1,'#16233c50');
     c.fillStyle=shade;c.fillRect(0,0,width,height);
-    if(active&&!pointer.touch){
+    if(active&&(!pointer.touch||pointer.mouseAim)&&!pointer.touchFiring){
       c.save();c.translate(pointer.x,pointer.y);
       oval(c,0,0,2.3,2.3,'#fff0d0');
       for(let i=0;i<4;i++){

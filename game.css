@@ -443,6 +443,8 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
   .touch .home-scene .game-emblem { width: clamp(38px, 10vh, 53px); margin-bottom: 9px; }
   .touch .home-scene .controls { margin-top: 8px; padding-top: 7px; }
   .touch .home-scene #scores { max-height: min(30vh, 135px); }
+}
+@media (orientation: landscape), (min-width: 600px) {
   .touch #hud {
     inset: var(--safe-top) calc(var(--safe-right) + 99px) auto var(--safe-left);
     display: grid;
@@ -511,4 +513,25 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
     grid-template-rows: auto auto auto;
     grid-template-areas: "vitals clock" "weapon boss" ". toast";
   }
+}
+@media (min-width: 700px) and (min-height: 560px) {
+  .touch { --stick-zone: clamp(145px, 20vh, 174px); }
+  .touch .rotate-hint { display: none; }
+  .touch #hud {
+    grid-template-columns: minmax(135px,1fr) minmax(205px,310px) minmax(180px,1fr);
+    grid-template-rows: 43px auto auto;
+    gap: 4px 12px;
+  }
+  .touch .vitals { max-width: 360px; }
+  .touch #hud .weapon { justify-self: end; width: min(100%,285px); }
+  .touch #gun-detail { font-size: .69rem; }
+  .touch .home-scene .panel { margin: auto; }
+  .touch .home-scene .veil {
+    background: linear-gradient(90deg,#101823b8,#10182380 64%,#10182333), linear-gradient(0deg,#101823b8,transparent 68%);
+  }
+  .touch .home-scene .choices span { min-height: 46px; }
+  .touch .home-scene #scores { max-height: min(33vh,240px); }
+}
+@media (min-width: 700px) and (orientation: portrait) {
+  .touch .home-scene { background-position: 60% center; }
 }
