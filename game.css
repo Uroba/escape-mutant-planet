@@ -31,12 +31,17 @@ body.play #world { cursor: none; }
 .home-scene { background: #17212f url("ereb.webp") center / cover no-repeat; }
 .veil { position: fixed; inset: 0; z-index: -1; background: linear-gradient(90deg,#101b25f5 0%,#101b25bc 36%,#13202b35 72%,#13202b18); }
 .home-scene .veil {
-  background: linear-gradient(90deg, #10182380 0%, #10182045 34%, transparent 66%), linear-gradient(0deg,#0b172761,transparent 37%);
+  background: linear-gradient(90deg,#121c2de8 0%,#1520339f 29%,#19273832 52%,transparent 72%), linear-gradient(0deg,#0b172780,transparent 37%);
 }
 .panel { width: min(100%, 477px); margin: auto 0; }
-.brand { display: flex; gap: 11px; align-items: center; color: #f8d5ad; font-size: .76rem; letter-spacing: .23em; font-weight: 700; }
-.brand img { width: 29px; height: 29px; }
-.brand i { width: 38px; height: 1px; background: #f5c49d5e; }
+.home-scene .panel { width: min(100%, 510px); }
+.game-emblem {
+  display: block;
+  width: clamp(54px, 5.2vw, 72px);
+  height: auto;
+  margin: 0 0 19px;
+  filter: drop-shadow(0 8px 23px #191b36) drop-shadow(0 0 13px #ffe1b747);
+}
 h1, h2 {
   font-family: Georgia, Cambria, serif;
   font-weight: 500;
@@ -46,7 +51,32 @@ h1, h2 {
   margin: 23px 0 0;
   text-wrap: balance;
 }
-h1 em { color: #ffdbbc; font-weight: inherit; }
+.cover-heading h1 {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: clamp(1.85rem, 7.75vw, 4.17rem);
+  font-weight: 850;
+  line-height: .99;
+  letter-spacing: -.063em;
+  margin: 0;
+  text-wrap: initial;
+  color: #fff0d9;
+  background: linear-gradient(112deg,#ffe1bc 0%,#fff2dc 41%,#f3c5e2 78%,#ffe1bc 100%);
+  background-size: 220% 100%;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 16px #121a2ac7);
+  animation: title-enter .65s ease-out both, title-light 9s ease-in-out infinite;
+}
+.cover-heading h1 span { display: block; }
+@keyframes title-enter {
+  from { opacity: .28; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes title-light {
+  0%, 100% { background-position: 0 50%; }
+  50% { background-position: 100% 50%; }
+}
+@media (prefers-reduced-motion: reduce) { .cover-heading h1 { animation: none; } }
 h2 { font-size: clamp(2.8rem, 5.5vw, 4.6rem); }
 p { line-height: 1.55; color: #d4ddde; margin: 18px 0 23px; }
 .intro { max-width: 320px; }
@@ -93,6 +123,20 @@ legend { color: #eaded0; font-size: .86rem; margin-bottom: 5px; }
   background: linear-gradient(0deg,#ffbc8452,#ffcf9708 84%);
 }
 .choices input:focus-visible + span { outline: 2px solid white; outline-offset: -3px; }
+.home-scene .choices {
+  gap: 4px;
+  border: 0;
+  border-radius: 15px;
+  padding: 4px;
+  background: #152235d6;
+}
+.home-scene .choices label + label::before { display: none; }
+.home-scene .choices span { border: 0; border-radius: 11px; min-height: 39px; }
+.home-scene .choices input:checked + span {
+  color: #fff2dd;
+  background: linear-gradient(125deg,#6a4b62,#3e435d);
+}
+.severity b { border-radius: 3px; }
 .primary, .secondary { width: 100%; min-height: 48px; }
 .primary {
   min-height: 64px;
@@ -130,6 +174,25 @@ legend { color: #eaded0; font-size: .86rem; margin-bottom: 5px; }
     linear-gradient(107deg,#805947,#4b3640 82%);
 }
 .primary:active .signal { transform: scale(.90); }
+.launch {
+  grid-template-columns: 1fr auto;
+  border-radius: 20px;
+  padding: 11px 15px 11px 22px;
+  background: linear-gradient(120deg,#ffe3b8,#efb59d 65%,#df9ba6);
+  box-shadow: 0 8px 26px #120c21a6, inset 0 2px 0 #fff3da72;
+  color: #302338;
+  font-weight: 800;
+  transition: background-color .2s, box-shadow .2s;
+}
+.launch::after { display: none; }
+.launch:hover, .launch:focus-visible { box-shadow: 0 7px 30px #eab28d56, inset 0 2px 0 #fff3da90; }
+.launch-arrow {
+  width: 35px;
+  height: 35px;
+  padding: 7px;
+  border-radius: 13px;
+  background: #784a6240;
+}
 .signal {
   width: 34px;
   height: 34px;
@@ -229,6 +292,8 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
 @media (max-height: 690px) {
   .menu { padding-top: 18px; padding-bottom: 18px; }
   h1 { font-size: clamp(2.5rem, 9.3vh, 4.55rem); margin-top: 14px; }
+  .game-emblem { width: 50px; margin-bottom: 13px; }
+  .cover-heading h1 { font-size: clamp(1.85rem, min(7.75vw, 8vh), 4.17rem); }
   .intro { margin: 11px 0 14px; }
   .primary { min-height: 54px; }
 }
@@ -266,7 +331,7 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
 .pause-scene .panel {
   width: min(100%,410px); border-radius: 20px; padding: 26px; background: #172635f2;
 }
-.pause-scene .veil, .pause-scene .brand, .pause-scene .controls { display: none; }
+.pause-scene .veil, .pause-scene .controls { display: none; }
 .pause-scene h2 { margin-top: 0; }
 @media (max-width: 760px) {
   .screen-toggle { top: 10px; right: 10px; min-width: 40px; justify-content: center; }

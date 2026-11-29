@@ -1,2 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#372e38"/><path d="M32 9 55 32 32 55 9 32Z" fill="none" stroke="#ffd0a0" stroke-width="3"/><path d="M20 39 32 17l12 22-12-5Z" fill="#ffd0a0"/><path d="M32 39v8" stroke="#dc947b" stroke-width="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="night" x2=".92" y2="1"><stop stop-color="#2c3c51"/><stop offset="1" stop-color="#171e31"/></linearGradient>
+    <linearGradient id="rock" x2=".75" y2="1"><stop stop-color="#f7c6a3"/><stop offset="1" stop-color="#a665a7"/></linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="17" fill="url(#night)"/>
+  <path d="M15 48a22 22 0 0 1 29-31l-5 8a13 13 0 0 0-16 18z" fill="url(#rock)"/>
+  <path d="M17 51c5-2 13-7 19-14a49 49 0 0 0 10-19l8-3c1 9-4 19-11 26-8 8-18 12-26 10z" fill="#ffe7bd"/>
+  <circle cx="30" cy="32" r="3.2" fill="#ffe8bf"/>
+</svg>
 
