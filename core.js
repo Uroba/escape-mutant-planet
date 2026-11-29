@@ -5,6 +5,7 @@ const DAY_LENGTH = 210, ESSENCE = 2, STAGES = 6;
 const alphaKills = (stage,index) => index===0 ? 34+stage*5 : 81+stage*11;
 const FIRST_ALPHA_WAIT=33, ALPHA_INTERVAL=31;
 const ESSENCE_LIFE=24, ALPHA_RETRY_WAIT=9;
+const retryKills = stage => 66+stage*10;
 const WAVE_TIME=20;
 const FINAL_KILLS = 28, FINAL_WAIT = 12;
 const BOSS_RADIUS = 52;
@@ -243,8 +244,8 @@ function pickup(s,dt) {
     i.life-=dt;
     if(i.life<=0){
       if(i.kind==='essence'){
-        s.alphaRetries.push({index:i.id,ready:s.time+ALPHA_RETRY_WAIT});
-        say(s,'Эссенция рассеялась · альфа вернётся',3.5);
+        s.alphaRetries.push({index:i.id,ready:s.time+ALPHA_RETRY_WAIT,start:s.swarmKills});
+        say(s,'Эссенция рассеялась · вызовите альфу заново',3.5);
       }
       continue;
     }
@@ -498,7 +499,7 @@ function bullets(s,dt) {
   s.enemies=s.enemies.filter(e=>e.hp>0);
 }
 function instantiate(s,b) {
-  const {kind,type,x,y,tactics,remote,alphaIndex,retry}=b, data=species[type];
+  const {kind,type,x,y,tactics,remote,alphaIndex,retry,escort}=b, data=species[type];
   const boss=kind==='boss', mini=kind==='mini';
   const power=1+s.stage*.12+Math.min(.30,(s.time-s.since)/630);
   const hp=(boss?5250:mini?350+data[3]*2.1:data[3])*s.tune.hp*(boss?1:power);
@@ -507,11 +508,12 @@ function instantiate(s,b) {
     type,mutation:0,mini,boss,face:0,k:1+s.random()*5,cool:.5+s.random()*1.8,
     wind:0,dash:0,rest:0,flash:0,dir:0,attack:'',step:0,phase:0,alert:0,guide:0,
     stun:0,chill:0,age:0,evolve:boss?Infinity:Math.max(6,(13+s.random()*16-s.stage*.85)/s.tune.evo),
-    flank:s.random()<.5?-1:1,ambush:false,tactics,remote};
+    flank:s.random()<.5?-1:1,ambush:false,tactics,remote,escort};
   if(mini){
     e.supportStyle=(s.stage+alphaIndex)%3;
     e.alphaIndex=alphaIndex;e.retry=retry;
     e.supportAfter=s.time+7.5;
+    e.callAfter=s.time+4.4;
     e.regenAfter=s.time;
   }
   if(boss)s.final=e;
@@ -630,11 +632,34 @@ function trapAtEdge(s,dt){
   s.edgePressure=0;s.edgeWait=1.22+s.edgeRandom()*.83;
   emit(s,'edge-warning',{x:site.tip.x,y:site.tip.y,color:site.color,r:site.r});
 }
+function callEscort(s,e){
+  e.callAfter=s.time+6.8-s.difficulty*.65;
+  const {p,map}=s, quota=7+s.difficulty*2;
+  const already=s.enemies.filter(mob=>mob.escort&&mob.hp>0).length+s.births.filter(b=>b.escort).length;
+  const count=Math.min(2+Number(s.difficulty===2),quota-already);
+  if(count<=0)return;
+  const bearing=s.random()*TAU;
+  let spawned=0;
+  for(let i=0;i<18&&spawned<count;i++){
+    const a=bearing+i*2.4, radius=77+s.random()*49;
+    const x=e.x+Math.cos(a)*radius,y=e.y+Math.sin(a)*radius;
+    const point={x,y};
+    if(dist(p,point)<94||!clear(map,x,y,28)||s.births.some(b=>dist(b,point)<43)||
+      s.enemies.some(mob=>mob.hp>0&&dist(mob,point)<mob.r+19))continue;
+    const kinds=s.stage<2?[0,1,2]:[0,2,4,5,8];
+    const type=kinds[Math.floor(s.random()*kinds.length)];
+    s.births.push({x,y,type,kind:'normal',escort:true,remote:true,time:1.15});
+    spawned++;
+  }
+  if(spawned)emit(s,'alpha-signal',{x:e.x,y:e.y,color:'#e6a9d4',r:128});
+  else e.callAfter=s.time+1.5;
+}
 function supportAlpha(s,e,dt){
   if(s.time>=(e.regenAfter??0)&&e.hp<e.max){
     e.hp=Math.min(e.max,e.hp+e.max*.012*dt);
     e.regenerating=true;
   }else e.regenerating=false;
+  if(s.time>=(e.callAfter??Infinity)&&e.stun<=0)callEscort(s,e);
   if(s.time<(e.supportAfter??Infinity)||e.stun>0||dist(e,s.p)>610)return;
   const allies=s.enemies.filter(o=>!o.mini&&!o.boss&&o.hp>0&&dist(o,e)<245);
   e.supportAfter=s.time+(allies.length?12.2:2);
@@ -847,7 +872,7 @@ function update(s,input,dt) {
     const extra=s.tune.reinforcements;
     const large=s.enemies.some(e=>e.mini||e.boss);
     const waveCap=Math.min((s.stage===5?69:73)+extra,34+s.stage*7+s.wave*4+extra);
-    const cap=s.final?s.tune.supportCap:large?Math.min(waveCap,20+s.stage*4+extra):waveCap;
+    const cap=s.final?s.tune.supportCap:large?Math.min(waveCap,15+s.stage*3+extra):waveCap;
     const waveBonus=s.difficulty===2?Number(s.wave%2===1):1;
     const group=s.final?2:surging?5+Math.floor(s.stage/3)-(large?2:0)+waveBonus:4;
     const limit=surging?cap:Math.min(26+extra,cap);
@@ -871,7 +896,7 @@ function update(s,input,dt) {
   }
   if(!gate&&!s.enemies.some(e=>e.mini)&&!s.births.some(b=>b.kind==='mini')){
     const retry=s.alphaRetries[0];
-    if(retry&&s.time>=retry.ready&&spawn(s,'mini',null,null,null,retry)){
+    if(retry&&s.swarmKills-retry.start>=retryKills(s.stage)&&s.time>=retry.ready&&spawn(s,'mini',null,null,null,retry)){
       s.alphaRetries.shift();say(s,'Альфа вернулась · эссенцию можно забрать',4);
     }else if(!retry&&s.alphaSpawned<ESSENCE&&s.swarmKills>=alphaKills(s.stage,s.alphaSpawned)&&
       s.time>=s.mini&&spawn(s,'mini')){
@@ -901,7 +926,7 @@ function update(s,input,dt) {
   }
   if(s.finalDead)finish(s,true);
 }
-const api={W,H,CELL,COLS,ROWS,TAU,DAY_LENGTH,ESSENCE,ESSENCE_LIFE,STAGES,FINAL_KILLS,FINAL_WAIT,alphaKills,clamp,dist,angle,rng,guns,species,zones,levels,buffs,mutations,inside,edgePoint,
+const api={W,H,CELL,COLS,ROWS,TAU,DAY_LENGTH,ESSENCE,ESSENCE_LIFE,STAGES,FINAL_KILLS,FINAL_WAIT,alphaKills,retryKills,clamp,dist,angle,rng,guns,species,zones,levels,buffs,mutations,inside,edgePoint,
   mapFor,fillNav,node,cell,clear,segment,darkness,create,update,enter,drop,damage,spawn,bossPhases};
 if(typeof module!=='undefined')module.exports=api;
 else globalThis.Planet=api;

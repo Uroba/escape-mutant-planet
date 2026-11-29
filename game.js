@@ -128,7 +128,10 @@ function mission(s){
   const trophy=s.items.find(item=>item.kind==='essence'&&Number.isFinite(item.life));
   if(trophy)return 'Эссенции '+s.essence+' / '+P.ESSENCE+' · трофей '+Math.ceil(trophy.life)+' с';
   const returning=s.alphaRetries[0];
-  if(returning)return 'Альфа вернётся · '+Math.max(0,Math.ceil(returning.ready-s.time))+' с';
+  if(returning){
+    const remaining=Math.max(0,P.retryKills(s.stage)-(s.swarmKills-returning.start));
+    return remaining?'Повторный вызов · ещё '+remaining:'Альфа возвращается';
+  }
   if(s.alphaSpawned>s.essence)return 'Эссенции '+s.essence+' / '+P.ESSENCE+' · найдите альфу или её трофей';
   const target=P.alphaKills(s.stage,s.alphaSpawned);
   if(s.swarmKills>=target&&s.time<s.mini)return 'Сигнал альфы через '+Math.ceil(s.mini-s.time)+' с';

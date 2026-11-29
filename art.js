@@ -1059,8 +1059,8 @@ function make(canvas) {
     }
     c.globalAlpha=1;
     for(const b of s.births){
-      const type=b.kind==='boss'?'#ff9981':b.tactics?'#ffcc92':'#ee9fba';
-      const r=b.kind==='boss'?76-b.time/1.85*32:40-b.time/(b.tactics?1.38:1.25)*23;
+      const type=b.kind==='boss'?'#ff9981':b.escort?'#e6a9d4':b.tactics?'#ffcc92':'#ee9fba';
+      const r=b.kind==='boss'?76-b.time/1.85*32:40-b.time/(b.tactics?1.38:b.escort?1.15:1.25)*23;
       ring(c,b.x,b.y,Math.max(12,r),type,2);
       ring(c,b.x,b.y,Math.max(9,r*.67),type+'85',1.5);
       line(c,[[b.x-7,b.y],[b.x+7,b.y]],type,1.3);
