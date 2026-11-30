@@ -141,11 +141,7 @@ function naturalRock(c,r,v,z){
 }
 function perimeter(c,map,random){
   const z=map.zone;
-  const palette=[
-    ['#22323a','#4b575a','#69736a'],['#253b38','#3d6253','#5d7f61'],
-    ['#42354b','#715769','#927780'],['#312e4c','#555073','#867aa1'],
-    ['#193845','#315c5d','#427e76'],['#382f41','#5d515e','#867677']
-  ][map.index];
+  const palette=z.rim;
   for(let i=0;i<162;i++){
     const a=(i+(random()-.5)*1.65)*TAU/162;
     const dense=.5+.5*Math.sin(a*13+map.index*1.4+Math.sin(a*7));
@@ -154,7 +150,7 @@ function perimeter(c,map,random){
     const tangent=P.angle(p,P.edgePoint(map,a+.015,depth));
     c.save();c.translate(p.x,p.y);
     oval(c,r*.09,3,r*1.96,r*.95,lit(c,0,0,r*1.7,palette[0],palette[0]+'20'));
-    if(map.index===1){
+    if(map.zone.prop==='tree'){
       oval(c,0,0,r*1.35,r*.70,lit(c,0,0,r*1.5,palette[1],palette[0]));
       scrub(c,-r*.51,-r*.04,r*.9,z,1-v);scrub(c,r*.42,-r*.2,r*1.32,z,v);
       if(v>.58){
@@ -163,18 +159,18 @@ function perimeter(c,map,random){
         scrub(c,0,-h*.81,r*.91,z,v);
         oval(c,0,-h*.48,r*.62,r*.48,lit(c,-r*.1,-h*.62,r*.75,'#78a878','#385f58'));
       }
-    }else if(map.index===2){
+    }else if(map.zone.prop==='stone'){
       for(let k=-1;k<=1;k++){
         const x=k*r*.55,y=Math.sin(v*8+k)*r*.20;
         oval(c,x,y,r*.88,r*.45,lit(c,x,y-r*.14,r,palette[2],palette[0]));
         if(k!==0||v>.5)scrub(c,x,y-r*.14,r*(.50+.33*v),z,v);
       }
-    }else if(map.index===3){
+    }else if(map.zone.prop==='crystal'){
       oval(c,0,0,r*1.35,r*.77,lit(c,0,-r*.15,r*1.25,palette[1],palette[0]));
       crystal(c,-r*.44,3,r*.48,palette[2],palette[1],-.42);
       if(v>.23)crystal(c,r*.28,-r*.13,r*(.58+.55*v),palette[2],palette[1],v>.45?1:-1);
       if(v>.64)crystal(c,r*.74,r*.19,r*.39,'#ab8bb6',palette[1],.72);
-    }else if(map.index===4){
+    }else if(map.zone.prop==='fungus'){
       oval(c,0,0,r*1.8,r*.81,lit(c,0,-4,r*1.8,palette[2],palette[0]));
       oval(c,-r*.51,r*.02,r*.62,r*.39,'#284857ac');
       scrub(c,r*.35,-r*.03,r*.93,z,v);
@@ -184,7 +180,7 @@ function perimeter(c,map,random){
         oval(c,1,-h,r*.31,r*.13,lit(c,0,-h,r*.38,'#a9d5d0','#4f8496'));
       }
     }else{
-      if(map.index===5&&v>.34){
+      if(map.zone.prop==='ruin'&&v>.34){
         c.rotate(tangent+(v-.5)*.77);
         for(const [x,y,n] of [[-r*.56,3,.67],[r*.40,-r*.11,.86],[r*.27,r*.49,.43]]){
           pill(c,x-r*n,y-r*n*.49,2*r*n,r*n*.98,r*n*.19,lit(c,x,y-r*n*.4,r*n*1.24,palette[2],palette[0]));
@@ -245,7 +241,7 @@ function ground(map) {
   for(const d of map.decor) {
     c.save();c.translate(d.x,d.y);c.rotate(d.a);
     const t=2+d.s*7;
-    if(d.v>.61 && (d.v>.75 || map.index===0 || map.index===2)){
+    if(d.v>.61 && (d.v>.75 || map.zone.prop==='wild' || map.zone.prop==='stone')){
       c.rotate(-d.a);
       scrub(c,0,0,5+d.s*11,z,d.v);
       if(d.v>.90) scrub(c,d.s*15,d.s*5,5+d.s*5,z,1-d.v);
@@ -256,7 +252,7 @@ function ground(map) {
       path(c,[[-t,0],[-t*.39,-t*.49],[t*.55,-t*.57],[t*.96,0],[0,t*.31]],z.floor);
       c.globalAlpha=.42;line(c,[[-t*.39,-t*.49],[t*.55,-t*.57]],z.light,.65);
     } else if(d.v<.69){
-      if(map.index===5){
+      if(map.zone.prop==='ruin'){
         line(c,[[-t,0],[0,0],[t,3]],z.line,1.7);
         if(d.s>.74) line(c,[[0,0],[0,-t]],z.line,1.4);
       } else {
@@ -844,7 +840,8 @@ function lootLabels(c,items,scale,minX,maxX,avoid){
   c.textBaseline='alphabetic';
   const used=[];
   for(const i of items){
-    const [name,color,offset]=i.kind==='buff'?[P.buffs[i.id][1],P.buffs[i.id][2],35]:
+    if(i.magnetized)continue;
+    const [name,color,offset]=i.kind==='buff'?[P.buffs[i.id][4],P.buffs[i.id][2],35]:
       i.kind==='gun'?[P.guns[i.id][0],P.guns[i.id][9],55]:
       i.kind==='kit'?['Аптечка','#ffd0ca',40]:
       i.kind==='heart'?['Золотое сердце','#ffdf95',40]:
