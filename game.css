@@ -535,3 +535,12 @@ kbd { font-family: inherit; font-size: .74rem; font-weight: 750; color: #ecf9f2;
 @media (min-width: 700px) and (orientation: portrait) {
   .touch .home-scene { background-position: 60% center; }
 }
+.choices { container-type: inline-size; }
+.choices span { text-align: center; line-height: 1.13; padding-inline: 3px; }
+@container (max-width: 340px) {
+  .choices .severity { display: none; }
+  .choices span { font-size: .84rem; }
+}
+@container (max-width: 270px) {
+  .choices span { font-size: .70rem; }
+}
