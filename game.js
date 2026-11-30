@@ -14,7 +14,7 @@ try{
     if(Array.isArray(entries))records[i]=entries.filter(r=>Number.isFinite(r?.time)).slice(0,recordLimit);
   }
 }catch{}
-let difficulty=Number.isInteger(stored.difficulty)?P.clamp(stored.difficulty,0,2):1;
+let difficulty=Number.isInteger(stored.difficulty)?P.clamp(stored.difficulty,0,2):0;
 const volume=$('volume'), quiet=$('quiet');
 volume.value=Number.isFinite(stored.volume)?P.clamp(stored.volume,0,100):55;
 quiet.checked=typeof stored.quiet==='boolean'?stored.quiet:matchMedia('(prefers-reduced-motion: reduce)').matches;

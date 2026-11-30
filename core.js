@@ -871,11 +871,12 @@ function update(s,input,dt) {
   if(s.spawner<=0){
     const extra=s.tune.reinforcements;
     const large=s.enemies.some(e=>e.mini||e.boss);
-    const waveCap=Math.min((s.stage===5?69:73)+extra,34+s.stage*7+s.wave*4+extra);
-    const cap=s.final?s.tune.supportCap:large?Math.min(waveCap,15+s.stage*3+extra):waveCap;
+    const trim=[3,1,0][s.difficulty];
+    const waveCap=Math.min((s.stage===5?69:73)+extra-trim,34+s.stage*7+s.wave*4+extra-trim);
+    const cap=s.final?s.tune.supportCap:large?Math.min(waveCap,15+s.stage*3+extra-trim):waveCap;
     const waveBonus=s.difficulty===2?Number(s.wave%2===1):1;
     const group=s.final?2:surging?5+Math.floor(s.stage/3)-(large?2:0)+waveBonus:4;
-    const limit=surging?cap:Math.min(26+extra,cap);
+    const limit=surging?cap:Math.min(26+extra-trim,cap);
     if(s.enemies.length+s.births.length<limit){
       const side=s.random()*TAU;
       const ambush=(s.stage>=1||s.wave>=3)&&s.time>=s.ambushAfter&&surging&&!s.final;
@@ -891,8 +892,8 @@ function update(s,input,dt) {
       if(ambush)s.ambushAfter=s.time+19+s.random()*9;
     }
     const tempo=s.final?s.tune.supportTempo:s.tune.tempo;
-    const waveInterval=s.difficulty===2?2.14:2.03;
-    s.spawner=(s.final?3.1:surging?waveInterval-s.stage*.075:2.85)/tempo;
+    const waveInterval=[2.28,2.16,2.14][s.difficulty];
+    s.spawner=(s.final?3.1:surging?waveInterval-s.stage*.075:2.85+trim*.075)/tempo;
   }
   if(!gate&&!s.enemies.some(e=>e.mini)&&!s.births.some(b=>b.kind==='mini')){
     const retry=s.alphaRetries[0];
