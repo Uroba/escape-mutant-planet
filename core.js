@@ -67,9 +67,9 @@ const zones = [
   {name:'Инопланетные руины', bg:'#3b3a44', floor:'#61545a', line:'#8e7779', light:'#f7bf9d', dark:'#2b293c', count:40, prop:'ruin', terrain:'pulse'}
 ];
 const levels = [
-  {name:'Тихая разведка', pace:1, tempo:.79, pursuit:1.10, reinforcements:0, supportCap:19, supportTempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
-  {name:'Боевой ритм', pace:1.12, tempo:1.075, pursuit:1.17, reinforcements:4, supportCap:23, supportTempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
-  {name:'Боевая медитация', pace:1.24, tempo:1.27, pursuit:1.21, reinforcements:7, supportCap:25, supportTempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
+  {name:'Базовый', pace:1, tempo:.79, pursuit:1.10, reinforcements:0, supportCap:19, supportTempo:.79, evo:.84, hp:.84, damage:.78, loot:1.32, sense:.9},
+  {name:'Продвинутый', pace:1.12, tempo:1.075, pursuit:1.17, reinforcements:4, supportCap:23, supportTempo:1, evo:1, hp:1, damage:1, loot:1, sense:1},
+  {name:'Опытный', pace:1.24, tempo:1.27, pursuit:1.21, reinforcements:7, supportCap:25, supportTempo:1.15, evo:1.12, hp:1.08, damage:1.22, loot:.96, sense:1.12}
 ];
 const buffs = [
   ['»','Спринт','#86e5f7',14], ['✦','Перегрузка','#ffc983',13], ['≋','Ускоритель огня','#ff9e81',13],

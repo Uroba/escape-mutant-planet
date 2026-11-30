@@ -7,17 +7,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Корабль разбит. Соберите эссенции альф, пройдите шесть секторов и доберитесь до эвакуации.">
 <meta name="game-version" content="2.8.0">
-<meta name="game-assets" content="2.8.0-r9">
+<meta name="game-assets" content="2.8.0-r10">
 <meta name="theme-color" content="#101820">
 <meta property="og:title" content="Побег с планеты мутантов">
 <meta property="og:description" content="Одиночный шутер на выживание. Шесть секторов до эвакуации.">
 <title>Побег с планеты мутантов</title>
-<link rel="icon" href="icon.svg?v=2.8.0-r9" type="image/svg+xml">
-<link rel="stylesheet" href="game.css?v=2.8.0-r9">
-<script defer src="core.js?v=2.8.0-r9"></script>
-<script defer src="art.js?v=2.8.0-r9"></script>
-<script defer src="sound.js?v=2.8.0-r9"></script>
-<script defer src="game.js?v=2.8.0-r9"></script>
+<link rel="icon" href="icon.svg?v=2.8.0-r10" type="image/svg+xml">
+<link rel="stylesheet" href="game.css?v=2.8.0-r10">
+<script defer src="core.js?v=2.8.0-r10"></script>
+<script defer src="art.js?v=2.8.0-r10"></script>
+<script defer src="sound.js?v=2.8.0-r10"></script>
+<script defer src="game.js?v=2.8.0-r10"></script>
 </head>
 <body>
 <button id="fullscreen" type="button" class="screen-toggle" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="fullscreen-label">На весь экран</span></button>
@@ -40,13 +40,13 @@
   <section class="panel">
     <div id="home">
       <header class="cover-heading">
-        <img class="game-emblem" src="icon.svg?v=2.8.0-r9" width="70" height="70" alt="">
+        <img class="game-emblem" src="icon.svg?v=2.8.0-r10" width="70" height="70" alt="">
         <h1>Побег с планеты <span>мутантов</span></h1>
       </header>
       <p class="intro">Уничтожайте мутантов, чтобы выманить альф. Соберите их эссенции и победите Хозяина планеты.</p>
       <div class="menu-options">
       <fieldset><legend>Сложность</legend>
-        <div class="choices"><label><input type="radio" name="difficulty" value="0" checked><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Тихая разведка</span></label><label><input type="radio" name="difficulty" value="1"><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Боевой ритм</span></label><label><input type="radio" name="difficulty" value="2"><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Боевая медитация</span></label></div>
+        <div class="choices"><label><input type="radio" name="difficulty" value="0" checked><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Базовый</span></label><label><input type="radio" name="difficulty" value="1"><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Продвинутый</span></label><label><input type="radio" name="difficulty" value="2"><span><i class="severity" aria-hidden="true"><b></b><b></b><b></b></i>Опытный</span></label></div>
       </fieldset>
       <button id="start" type="button" class="primary launch"><span>Приступить к побегу</span><svg class="launch-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <details id="records"><summary><i aria-hidden="true"></i>Рекорды<span aria-hidden="true"></span></summary><div id="scores"></div></details>
